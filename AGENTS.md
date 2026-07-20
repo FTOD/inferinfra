@@ -276,6 +276,30 @@ Every figure must have:
 
 Do not copy figures from papers or vendor documents unless reuse is permitted. Prefer redrawing the underlying idea with attribution.
 
+### Reference archive
+
+Store downloaded source material under `references/` when a local snapshot is
+useful for verification or long-term maintenance.
+
+- Every non-Markdown file stored under `references/` must have a Markdown
+  conversion beside it with the same basename. For example, `report.pdf` must
+  be accompanied by `report.md`, and `product-page.html` by
+  `product-page.md`.
+- Do not add a PDF, HTML page, DOCX, PPTX, image document, or other reference
+  artifact without completing and reviewing its `.md` conversion in the same
+  change.
+- Use Docling for document and webpage conversion unless the format requires a
+  different tool. Preserve the original source file when licensing and
+  repository size permit.
+- For fidelity-sensitive conversions, generate Docling JSON temporarily, run
+  the repository's Docling evaluator, and manually inspect headings, reading
+  order, tables, units, and replacement characters. An automated `pass` does
+  not replace manual review.
+- Record the source URL, access date, conversion method, and known conversion
+  limitations in the nearest `references/` README or manifest.
+- Treat converted Markdown as an archival aid, not as a replacement for citing
+  the authoritative online source from public documentation.
+
 ### Documentation versioning
 
 Do not enable Docusaurus documentation versioning by default.

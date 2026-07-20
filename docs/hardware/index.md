@@ -30,5 +30,10 @@ specifications to capacity, utilization, communication, and software maturity.
 Comparisons under a concrete objective belong in
 [Cross-Layer Analyses](../analyses/index.md).
 
-[Return to the field guide overview](../index.md).
+## Current system coverage {#current-system-coverage}
 
+- [NVIDIA Data Center Systems](./nvidia-data-center-systems.md) compares the
+  configurations and intended workloads of current NVIDIA NVL72, DGX, HGX,
+  LPX, and RTX PRO server offerings.
+
+[Return to the field guide overview](../index.md).

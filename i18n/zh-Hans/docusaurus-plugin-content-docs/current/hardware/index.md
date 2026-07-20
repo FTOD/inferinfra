@@ -25,5 +25,9 @@ slug: /hardware/
 
 每秒峰值操作数只是一个输入。硬件页面会把公开规格与容量、利用率、通信和软件成熟度联系起来。围绕具体目标的比较属于[跨层分析](../analyses/index.md)。
 
-[返回技术指南概览](../index.md)。
+## 当前系统覆盖 {#current-system-coverage}
 
+- [NVIDIA 数据中心系统](./nvidia-data-center-systems.md)对比当前 NVIDIA
+  NVL72、DGX、HGX、LPX 和 RTX PRO 服务器产品的配置与主要用途。
+
+[返回技术指南概览](../index.md)。
