@@ -198,6 +198,26 @@ An analysis should never claim that a system is universally “best.” State th
 
 Docusaurus is the static-site generator for this project.
 
+### Localization
+
+The default site language is English, with a complete Simplified Chinese
+translation under `i18n/zh-Hans/`.
+
+- Keep the English and Simplified Chinese content trees in sync. A new or
+  materially changed public page is incomplete until both locales are updated.
+- Store translated docs under
+  `i18n/zh-Hans/docusaurus-plugin-content-docs/current/` using the same relative
+  path, document ID, and public slug as the English source.
+- Preserve stable heading IDs across locales when headings are translated.
+- Mark all user-visible strings in custom React code with Docusaurus
+  `<Translate>` or `translate()` APIs. Translate generated navbar, footer, and
+  code labels in `i18n/zh-Hans/`.
+- Use `npm run write-translations -- --locale zh-Hans` when translation keys
+  change, then review its generated output instead of accepting English fallback
+  text as a completed translation.
+- Run the full `npm run build` without a locale flag so both locale sites and
+  their cross-locale routes are validated.
+
 ### File formats
 
 - Use `.md` for ordinary content.

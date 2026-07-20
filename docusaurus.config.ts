@@ -2,6 +2,8 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import {themes as prismThemes} from 'prism-react-renderer';
 
+const isDevelopment = process.env.NODE_ENV === 'development';
+
 const config: Config = {
   title: 'InferInfra',
   tagline: 'A cross-layer field guide to AI inference systems',
@@ -23,7 +25,17 @@ const config: Config = {
 
   i18n: {
     defaultLocale: 'en',
-    locales: ['en'],
+    locales: ['en', 'zh-Hans'],
+    localeConfigs: {
+      en: {
+        label: 'English',
+        htmlLang: 'en',
+      },
+      'zh-Hans': {
+        label: '简体中文',
+        htmlLang: 'zh-CN',
+      },
+    },
   },
 
   presets: [
@@ -33,8 +45,7 @@ const config: Config = {
         docs: {
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/FTOD/inferinfra/edit/main/',
-          showLastUpdateAuthor: true,
-          showLastUpdateTime: true,
+          editLocalizedFiles: true,
         },
         blog: false,
         theme: {
@@ -63,7 +74,7 @@ const config: Config = {
           to: '/docs/',
           label: 'Overview',
           position: 'left',
-          activeBaseRegex: '^/inferinfra/docs/?$',
+          activeBaseRegex: '^/inferinfra/(?:zh-Hans/)?docs/?$',
         },
         {
           type: 'docSidebar',
@@ -89,6 +100,17 @@ const config: Config = {
           label: 'Cross-Layer Analyses',
           position: 'left',
         },
+        // A Docusaurus dev server contains only one locale. Showing this menu in
+        // `docusaurus start` sends users to an application that is not running;
+        // the production preview and deployed site contain both locales.
+        ...(!isDevelopment
+          ? ([
+              {
+                type: 'localeDropdown',
+                position: 'right',
+              },
+            ] satisfies Preset.ThemeConfig['navbar']['items'])
+          : []),
         {
           href: 'https://github.com/FTOD/inferinfra',
           label: 'GitHub',

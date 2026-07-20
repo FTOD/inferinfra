@@ -19,7 +19,23 @@ npm run start
 ```
 
 The development server watches both the Docusaurus configuration and content in
-`docs/`.
+`docs/`. Development mode serves one locale at a time, so the language switcher
+is intentionally hidden there. To work on the Simplified Chinese site, run:
+
+```bash
+npm run start:zh
+```
+
+To preview both languages with the navbar language switcher, use:
+
+```bash
+npm run preview -- --host 127.0.0.1 --port 3000 --no-open
+```
+
+Open the English site at <http://127.0.0.1:3000/inferinfra/> or the Simplified
+Chinese site at <http://127.0.0.1:3000/inferinfra/zh-Hans/>. This command rebuilds
+all locales before serving them. Do not use `npm run start` to test language
+switching because a Docusaurus development server contains only one locale.
 
 ## Validation
 
@@ -37,6 +53,8 @@ links during this build.
 - `docs/software/` — Software Stack
 - `docs/hardware/` — Hardware Platforms
 - `docs/analyses/` — Cross-Layer Analyses
+- `i18n/zh-Hans/docusaurus-plugin-content-docs/current/` — Simplified Chinese
+  translations of the documentation tree
 
 Read [AGENTS.md](./AGENTS.md) before adding or changing content. It defines the
 project's scope, evidence policy, page metadata, terminology, and validation
@@ -47,4 +65,3 @@ requirements.
 `docusaurus.config.ts` currently uses the repository's GitHub organization and
 name (`FTOD/inferinfra`) as the GitHub Pages deployment target. Update `url` and
 `baseUrl` before deploying somewhere else or attaching a custom domain.
-

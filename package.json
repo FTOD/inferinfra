@@ -6,10 +6,12 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "start": "docusaurus start",
+    "start:zh": "docusaurus start --locale zh-Hans",
     "build": "docusaurus build",
     "clear": "docusaurus clear",
     "deploy": "docusaurus deploy",
     "serve": "docusaurus serve",
+    "preview": "docusaurus serve --build",
     "swizzle": "docusaurus swizzle",
     "typecheck": "tsc --noEmit",
     "write-heading-ids": "docusaurus write-heading-ids",

@@ -1,0 +1,42 @@
+{
+  "link.title.Field guide": {
+    "message": "技术指南",
+    "description": "The title of the footer links column with title=Field guide in the footer"
+  },
+  "link.title.Systems view": {
+    "message": "系统视角",
+    "description": "The title of the footer links column with title=Systems view in the footer"
+  },
+  "link.title.Project": {
+    "message": "项目",
+    "description": "The title of the footer links column with title=Project in the footer"
+  },
+  "link.item.label.Overview": {
+    "message": "概览",
+    "description": "The label of footer link with label=Overview linking to /docs/"
+  },
+  "link.item.label.Model Architectures": {
+    "message": "模型架构",
+    "description": "The label of footer link with label=Model Architectures linking to /docs/models/"
+  },
+  "link.item.label.Software Stack": {
+    "message": "软件栈",
+    "description": "The label of footer link with label=Software Stack linking to /docs/software/"
+  },
+  "link.item.label.Hardware Platforms": {
+    "message": "硬件平台",
+    "description": "The label of footer link with label=Hardware Platforms linking to /docs/hardware/"
+  },
+  "link.item.label.Cross-Layer Analyses": {
+    "message": "跨层分析",
+    "description": "The label of footer link with label=Cross-Layer Analyses linking to /docs/analyses/"
+  },
+  "link.item.label.Source repository": {
+    "message": "源代码仓库",
+    "description": "The label of footer link with label=Source repository linking to https://github.com/FTOD/inferinfra"
+  },
+  "copyright": {
+    "message": "Copyright © 2026 InferInfra 贡献者。",
+    "description": "The footer copyright"
+  }
+}
