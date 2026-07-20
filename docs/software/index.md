@@ -58,14 +58,18 @@ compiler support determine which high-level choices are practical.
 
 | Layer | What it abstracts | Primary optimization target |
 | --- | --- | --- |
-| 1. Model and inference algorithm | The mathematical workload and output semantics | Quality or correctness under compute, memory, communication, and latency constraints |
-| 2. Framework and model representation | Tensor programs, model state, and portable graphs | Expressiveness, faithful representation, graph visibility, and portability |
-| 3. Inference serving and request scheduling | Requests, queues, batches, and request-scoped state | End-to-end latency, throughput, fairness, cache reuse, and service-level objectives |
-| 4. Model execution engine | A loaded model that performs prefill, decode, or forward steps | Model-level latency, memory capacity, numerical format, and parallel execution |
-| 5. Graph/tensor compilation and optimization | Graph or tensor IR transformed into a target program | Fusion, data layout, memory planning, code generation, and launch reduction |
-| 6. Device runtime and command submission | Devices, contexts, streams, events, memory, and kernel launches | Dispatch overhead, dependency ordering, and copy/compute overlap |
-| 7. Operator and collective libraries | Stable calls for compute primitives and communication collectives | Reusable, shape- and topology-aware implementation selection |
-| 8. Device kernels and operator implementations | Concrete tiled and parallel programs executed by a device | Data movement, locality, occupancy, vectorization, and specialized-unit utilization |
+| [1. Model and inference algorithm](./model-and-inference-algorithm.md) | The mathematical workload and output semantics | Quality or correctness under compute, memory, communication, and latency constraints |
+| [2. Framework and model representation](./framework-and-model-representation.md) | Tensor programs, model state, and portable graphs | Expressiveness, faithful representation, graph visibility, and portability |
+| [3. Inference serving and request scheduling](./inference-serving-and-request-scheduling.md) | Requests, queues, batches, and request-scoped state | End-to-end latency, throughput, fairness, cache reuse, and service-level objectives |
+| [4. Model execution engine](./model-execution-engine.md) | A loaded model that performs prefill, decode, or forward steps | Model-level latency, memory capacity, numerical format, and parallel execution |
+| [5. Graph/tensor compilation and optimization](./graph-tensor-compilation-and-optimization.md) | Graph or tensor IR transformed into a target program | Fusion, data layout, memory planning, code generation, and launch reduction |
+| [6. Device runtime and command submission](./device-runtime-and-command-submission.md) | Devices, contexts, streams, events, memory, and kernel launches | Dispatch overhead, dependency ordering, and copy/compute overlap |
+| [7. Operator and collective libraries](./operator-and-collective-libraries.md) | Stable calls for compute primitives and communication collectives | Reusable, shape- and topology-aware implementation selection |
+| [8. Device kernels and operator implementations](./device-kernels-and-operator-implementations.md) | Concrete tiled and parallel programs executed by a device | Data movement, locality, occupancy, vectorization, and specialized-unit utilization |
+
+Select a layer name for its dedicated page. The shorter sections below explain
+how the layers fit together; the dedicated pages provide the contract,
+optimization levers, failure modes, and evaluation questions for each layer.
 
 ## 1. Model and inference algorithm
 

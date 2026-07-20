@@ -45,14 +45,16 @@ AI 推理系统把模型定义和持续到来的请求转化为处理器真正�
 
 | 层级 | 抽象什么 | 主要优化目标 |
 | --- | --- | --- |
-| 1. 模型与推理算法 | 数学工作负载与输出语义 | 在计算、存储、通信和延迟约束下维持质量或正确性 |
-| 2. 框架与模型表示 | 张量程序、模型状态和可移植计算图 | 表达能力、忠实表示、计算图可见性与可移植性 |
-| 3. 推理服务与请求调度 | 请求、队列、批次和请求级状态 | 端到端延迟、吞吐量、公平性、缓存复用与服务等级目标 |
-| 4. 模型执行引擎 | 能够执行 Prefill、Decode 或 Forward 的已加载模型 | 模型级延迟、内存容量、数值格式与并行执行 |
-| 5. 图/张量编译与优化 | 把计算图或张量 IR 变换为目标程序 | 融合、数据布局、内存规划、代码生成与减少 Launch |
-| 6. 设备 Runtime 与命令提交 | 设备、Context、Stream、Event、内存与 Kernel Launch | 降低调度开销、正确排序依赖并重叠数据传输与计算 |
-| 7. 算子库与集合通信库 | 稳定的计算原语和集合通信调用 | 复用针对形状和拓扑优化过的实现选择 |
-| 8. 设备 Kernel 与算子实现 | 设备实际执行的分块并行程序 | 数据移动、局部性、Occupancy、向量化与专用计算单元利用率 |
+| [1. 模型与推理算法](./model-and-inference-algorithm.md) | 数学工作负载与输出语义 | 在计算、存储、通信和延迟约束下维持质量或正确性 |
+| [2. 框架与模型表示](./framework-and-model-representation.md) | 张量程序、模型状态和可移植计算图 | 表达能力、忠实表示、计算图可见性与可移植性 |
+| [3. 推理服务与请求调度](./inference-serving-and-request-scheduling.md) | 请求、队列、批次和请求级状态 | 端到端延迟、吞吐量、公平性、缓存复用与服务等级目标 |
+| [4. 模型执行引擎](./model-execution-engine.md) | 能够执行 Prefill、Decode 或 Forward 的已加载模型 | 模型级延迟、内存容量、数值格式与并行执行 |
+| [5. 图/张量编译与优化](./graph-tensor-compilation-and-optimization.md) | 把计算图或张量 IR 变换为目标程序 | 融合、数据布局、内存规划、代码生成与减少 Launch |
+| [6. 设备 Runtime 与命令提交](./device-runtime-and-command-submission.md) | 设备、Context、Stream、Event、内存与 Kernel Launch | 降低调度开销、正确排序依赖并重叠数据传输与计算 |
+| [7. 算子库与集合通信库](./operator-and-collective-libraries.md) | 稳定的计算原语和集合通信调用 | 复用针对形状和拓扑优化过的实现选择 |
+| [8. 设备 Kernel 与算子实现](./device-kernels-and-operator-implementations.md) | 设备实际执行的分块并行程序 | 数据移动、局部性、Occupancy、向量化与专用计算单元利用率 |
+
+点击层级名称可进入对应专题页。下方较短的章节用于说明各层如何衔接；专题页则分别展开每一层的契约、优化手段、常见失败模式和评估问题。
 
 ## 1. 模型与推理算法 {#1-model-and-inference-algorithm}
 
@@ -174,4 +176,3 @@ Kernel 可以用 CUDA C++、HIP C++、汇编或更高层的 Kernel DSL 编写。
 官方文档链接放在正文相应论断附近。这些链接已于 2026-07-20 检查；当软件行为随版本变化时，具体系统页面应固定到某个版本或 Commit。
 
 [返回技术指南概览](../index.md)。
-
