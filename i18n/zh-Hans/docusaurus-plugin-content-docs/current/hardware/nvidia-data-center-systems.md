@@ -52,6 +52,177 @@ slug: /hardware/nvidia-data-center-systems/
 | GB200 NVL72 | 机架级平台 | 72 个 Blackwell GPU、36 个 Grace CPU | 13.4 TB HBM3E 加 17 TB LPDDR5X；130 TB/s NVLink | 大模型训练、推理、HPC 与数据处理 |
 | RTX PRO Server | 合作伙伴服务器系列 | 2 或 8 个 RTX PRO 6000 GPU，或 8 个 RTX PRO 4500 GPU | 基于 PCIe 的配置，可选 ConnectX 和 BlueField | 企业 AI、工业 AI、可视化、仿真及边缘部署 |
 
+## 组件与拓扑图 {#component-and-topology-views}
+
+下图展示逻辑组件和互连边界。为保证可读性，重复器件以聚合节点表示；这些图不表示实际托盘位置、端口级布线或每一条管理链路。
+
+### NVL72 机架级平台 {#nvl72-topology}
+
+Vera Rubin NVL72、GB300 NVL72 和 GB200 NVL72 具有相同的高层模式：CPU 和 GPU 资源耦合在一个液冷机架内，72 个 GPU 构成一个 NVLink Scale-up 域，ConnectX 接口连接外部 InfiniBand 或以太网 Scale-out 网络。三者的处理器代际、内存容量和互连带宽见上表。
+
+```mermaid
+flowchart LR
+  accTitle: NVIDIA NVL72 机架级平台逻辑拓扑
+  accDescr: Vera Rubin、GB300 和 GB200 NVL72 系统在液冷机架中集成 36 个主机 CPU、72 个 GPU、NVLink Scale-up 网络、ConnectX Scale-out 接口和 BlueField 基础设施处理器。
+
+  vera["Vera Rubin：Rubin GPU、Vera CPU、ConnectX-9、BlueField-4"]
+  blackwell["GB200 或 GB300：Blackwell GPU、Grace CPU、ConnectX-8、BlueField-3"]
+
+  subgraph rack ["液冷 NVL72 机架"]
+    cpu["36 个主机 CPU 及 CPU 内存"]
+    gpu["72 个 GPU 及 HBM"]
+    nvlink["NVLink 交换系统：一个 72 GPU Scale-up 域"]
+    supernic["ConnectX SuperNIC 接口"]
+    dpu["BlueField 基础设施处理器"]
+
+    cpu <-->|NVLink-C2C| gpu
+    gpu <-->|NVLink| nvlink
+    gpu -->|RDMA 数据路径| supernic
+  end
+
+  vera -.-> rack
+  blackwell -.-> rack
+  supernic -->|InfiniBand 或以太网| network["连接其他机架的 Scale-out 网络"]
+  dpu -->|网络、存储和基础设施服务| services["管理与服务网络"]
+```
+
+*NVL72 概念拓扑；有意省略物理托盘和布线。来源：NVIDIA 官方
+[Vera Rubin](https://www.nvidia.com/en-sg/data-center/vera-rubin-nvl72/)、
+[GB300](https://www.nvidia.com/en-sg/data-center/gb300-nvl72/)和
+[GB200](https://www.nvidia.com/en-sg/data-center/gb200-nvl72/)产品页。*
+
+### Vera Rubin 与 Groq 3 LPX {#vera-rubin-lpx-topology}
+
+LPX 为 Vera Rubin 部署增加一个独立 LPU 机架。NVIDIA 表示 Rubin GPU 和 LPU 在解码期间共同计算模型层，但产品页没有提供足以绘制物理机架间链路的细节；因此，下图中的虚线表示功能关系，而不是布线。
+
+```mermaid
+flowchart LR
+  accTitle: Vera Rubin NVL72 与 Groq 3 LPX 的功能拓扑
+  accDescr: 推理 Runtime 协调 Vera Rubin 机架中带 HBM 的 Rubin GPU，以及 LPX 机架中带 SRAM 和 DDR5 的 256 个互连 Groq 3 LPU，共同执行解码。
+
+  request["解码请求"] --> runtime["推理 Runtime"]
+
+  subgraph vrack ["Vera Rubin NVL72 机架"]
+    rubin["72 个 Rubin GPU"]
+    hbm["20.7 TB HBM4"]
+    hbm --> rubin
+  end
+
+  subgraph lpxrack ["Groq 3 LPX 机架"]
+    lpu["256 个 Groq 3 LPU"]
+    lpxfabric["芯片直连 Scale-up：每机架 640 TB/s"]
+    sram["128 GB SRAM：40 PB/s 带宽"]
+    ddr["12 TB DDR5"]
+    lpu <-->|芯片直连| lpxfabric
+    sram --> lpu
+    ddr --> lpu
+  end
+
+  runtime --> rubin
+  runtime --> lpu
+  rubin -.->|解码时共同执行模型层| lpu
+  lpu -.-> rubin
+  rubin --> output["生成的 Token"]
+  lpu --> output
+```
+
+*功能推理视图；GPU–LPU 虚线不表示某种具体物理互连。来源：NVIDIA 官方
+[Vera Rubin](https://www.nvidia.com/en-sg/data-center/vera-rubin-nvl72/)和
+[Groq 3 LPX](https://www.nvidia.com/en-sg/data-center/lpx/)产品页。*
+
+### DGX Vera Rubin NVL72 集成 {#dgx-vera-rubin-topology}
+
+DGX 版本在 Vera Rubin 计算域外增加了具有明确规格的网络、软件、管理和支持边界。这正是平台级 NVL72 条目与集成式 DGX 系统之间的区别。
+
+```mermaid
+flowchart TB
+  accTitle: DGX Vera Rubin NVL72 集成拓扑
+  accDescr: DGX 机架将包含 72 个 GPU 和 36 个 CPU 的 Vera Rubin 计算域，与 9 个 L1 NVLink 交换机、超过 144 个 ConnectX-9 接口、超过 18 个 BlueField-4 接口及 DGX 软件栈集成。
+
+  subgraph dgx ["DGX Vera Rubin NVL72"]
+    software["Mission Control、AI Enterprise 和 DGX OS"]
+    compute["36 个 Vera CPU 和 72 个 Rubin GPU"]
+    nvls["9 个 L1 NVLink 交换机"]
+    cx[">144 个 ConnectX-9 800 Gb/s 接口"]
+    bf[">18 个双端口 BlueField-4 400 Gb/s 接口"]
+
+    compute <-->|NVLink Scale-up| nvls
+    compute -->|工作负载数据路径| cx
+    software -.->|配置与运行| compute
+    software -.->|管理| bf
+  end
+
+  cx -->|InfiniBand 或以太网| cluster["DGX SuperPOD 或其他 Scale-out 集群"]
+  bf -->|基础设施服务| management["管理、租户和存储网络"]
+```
+
+*DGX 逻辑集成视图，并非端口到端口的布线图。来源：
+[DGX Vera Rubin NVL72 产品页](https://www.nvidia.com/en-sg/data-center/dgx-vera-rubin-nvl72/)。*
+
+### HGX 与 DGX Rubin NVL8 {#rubin-nvl8-topology}
+
+两种 NVL8 产品都以八个 Rubin GPU 和 NVLink 交换网络为中心。HGX 将完整服务器集成交给 OEM，并支持 Vera 或 x86 主机；DGX 则固定了主机、网络、软件和支持配置。
+
+```mermaid
+flowchart LR
+  accTitle: HGX 与 DGX Rubin NVL8 系统逻辑拓扑
+  accDescr: 八个 Rubin GPU 通过 NVLink 交换网络互连，组成 HGX OEM 平台或 DGX 集成服务器；主机处理器和外部网络由交付模式决定。
+
+  hgxhost["HGX 主机：一个 Vera CPU 或 OEM 定义的 x86"]
+  dgxhost["DGX 主机：两个 Intel Xeon 6776P CPU"]
+
+  subgraph nvl8 ["Rubin NVL8 计算节点"]
+    host["选定的主机及系统内存"]
+    gpu8["8 个 Rubin SXM GPU 和 2.3 TB HBM4"]
+    fabric["NVLink 交换网络：28.8 TB/s"]
+    networkio["外部网络接口"]
+
+    host -->|主机连接| gpu8
+    gpu8 <-->|NVLink| fabric
+    gpu8 -->|工作负载数据路径| networkio
+  end
+
+  hgxhost -.-> host
+  dgxhost -.-> host
+  networkio -->|DGX：8 个 ConnectX-9 接口| scaleout["InfiniBand 或以太网 Scale-out"]
+  networkio -->|DGX：2 个 BlueField-4 DPU| infra["基础设施网络"]
+```
+
+*NVL8 概念拓扑。OEM HGX 的网络配置会变化；图中的 ConnectX 和 BlueField
+数量仅适用于 DGX Rubin NVL8。来源：NVIDIA 官方
+[HGX](https://www.nvidia.com/en-sg/data-center/hgx/)和
+[DGX Rubin NVL8](https://www.nvidia.com/en-sg/data-center/dgx-rubin-nvl8/)产品页。*
+
+### RTX PRO Server 系列 {#rtx-pro-server-topology}
+
+RTX PRO Server 配置采用常规 PCIe 服务器边界。GPU 数量和型号、PCIe 网络、SuperNIC、DPU、冷却与机箱取决于合作伙伴配置。
+
+```mermaid
+flowchart LR
+  accTitle: NVIDIA RTX PRO Server 概念拓扑
+  accDescr: 合作伙伴服务器通过 PCIe 网络将主机 CPU 和内存连接到两个或八个 RTX PRO GPU，并使用 ConnectX 或 BlueField 网络接口以及可选的 BlueField 基础设施 DPU。
+
+  subgraph server ["合作伙伴 RTX PRO Server"]
+    hostcpu["OEM 主机 CPU、内存和存储"]
+    pcie["PCIe 网络；ConnectX-8 配置包含 PCIe Gen 6 交换机"]
+    rtx["2 或 8 个 RTX PRO 6000 GPU，或 8 个 RTX PRO 4500 GPU"]
+    nic["ConnectX-7、ConnectX-8 或 BlueField-3 SuperNIC"]
+    dpu3["BlueField-3 DPU"]
+
+    hostcpu <-->|PCIe| pcie
+    pcie <-->|PCIe| rtx
+    pcie --> nic
+    hostcpu --> dpu3
+  end
+
+  nic -->|以太网或受支持的数据中心网络| datanet["工作负载网络"]
+  dpu3 -->|网络、数据访问和安全服务| infranet["基础设施网络"]
+```
+
+*合作伙伴服务器概念拓扑；完整物料清单和 PCIe Lane 拓扑应以所选 OEM
+系统为准。来源：
+[RTX PRO Server 产品页](https://www.nvidia.com/en-sg/data-center/products/rtx-pro-server/)。*
+
 ## NVIDIA Vera Rubin NVL72 {#vera-rubin-nvl72}
 
 Vera Rubin NVL72 是 NVIDIA 第六代 NVLink 机架级平台。72 个 GPU 构成一个 Scale-up 域，机架间通信则使用外部 InfiniBand 或以太网。

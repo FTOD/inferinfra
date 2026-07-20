@@ -1,0 +1,4 @@
+interface:
+  display_name: "Docusaurus Mermaid Diagrams"
+  short_description: "Create accessible, sourced Mermaid diagrams"
+  default_prompt: "Use $docusaurus-mermaid-diagrams to add an accessible Mermaid diagram to this Docusaurus documentation."

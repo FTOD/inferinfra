@@ -61,6 +61,192 @@ batch, sequence shape, software version, power limit, and topology.
 | GB200 NVL72 | Rack-scale platform | 72 Blackwell GPUs, 36 Grace CPUs | 13.4 TB HBM3E plus 17 TB LPDDR5X; 130 TB/s NVLink | Large-model training, inference, HPC, and data processing |
 | RTX PRO Server | Partner server family | 2 or 8 RTX PRO 6000 GPUs, or 8 RTX PRO 4500 GPUs | PCIe-based configurations with ConnectX and BlueField options | Enterprise AI, industrial AI, visualization, simulation, and edge deployments |
 
+## Component and topology views {#component-and-topology-views}
+
+The diagrams below show logical component and fabric boundaries. Repeated
+devices are aggregated to keep the figures readable; the diagrams do not claim
+to reproduce tray placement, port-level cabling, or every management link.
+
+### NVL72 rack-scale platforms {#nvl72-topology}
+
+Vera Rubin NVL72, GB300 NVL72, and GB200 NVL72 share the same high-level
+pattern: CPU and GPU resources are coupled inside a liquid-cooled rack, the 72
+GPUs form one NVLink scale-up domain, and ConnectX interfaces reach an external
+InfiniBand or Ethernet scale-out network. Their processor generations, memory
+capacities, and fabric bandwidths differ as listed above.
+
+```mermaid
+flowchart LR
+  accTitle: Logical topology of NVIDIA NVL72 rack-scale platforms
+  accDescr: Vera Rubin, GB300, and GB200 NVL72 systems combine 36 host CPUs, 72 GPUs, an NVLink scale-up fabric, ConnectX scale-out interfaces, and BlueField infrastructure processors in a liquid-cooled rack.
+
+  vera["Vera Rubin: Rubin GPUs, Vera CPUs, ConnectX-9, BlueField-4"]
+  blackwell["GB200 or GB300: Blackwell GPUs, Grace CPUs, ConnectX-8, BlueField-3"]
+
+  subgraph rack ["Liquid-cooled NVL72 rack"]
+    cpu["36 host CPUs and CPU memory"]
+    gpu["72 GPUs and HBM"]
+    nvlink["NVLink Switch System: one 72-GPU scale-up domain"]
+    supernic["ConnectX SuperNIC interfaces"]
+    dpu["BlueField infrastructure processors"]
+
+    cpu <-->|NVLink-C2C| gpu
+    gpu <-->|NVLink| nvlink
+    gpu -->|RDMA data path| supernic
+  end
+
+  vera -.-> rack
+  blackwell -.-> rack
+  supernic -->|InfiniBand or Ethernet| network["Scale-out network to other racks"]
+  dpu -->|network, storage, and infrastructure services| services["Management and service networks"]
+```
+
+*Conceptual NVL72 topology; physical trays and cabling are intentionally
+omitted. Sources: the official [Vera Rubin](https://www.nvidia.com/en-sg/data-center/vera-rubin-nvl72/),
+[GB300](https://www.nvidia.com/en-sg/data-center/gb300-nvl72/), and
+[GB200](https://www.nvidia.com/en-sg/data-center/gb200-nvl72/) product pages.*
+
+### Vera Rubin with Groq 3 LPX {#vera-rubin-lpx-topology}
+
+LPX adds a separate LPU rack to a Vera Rubin deployment. NVIDIA states that
+Rubin GPUs and LPUs jointly compute model layers during decode, but the product
+page does not specify the physical inter-rack link in enough detail to draw it;
+the dotted relationship below is therefore functional, not a cabling diagram.
+
+```mermaid
+flowchart LR
+  accTitle: Functional topology of Vera Rubin NVL72 with Groq 3 LPX
+  accDescr: An inference runtime coordinates Rubin GPUs with HBM in a Vera Rubin rack and 256 interconnected Groq 3 LPUs with SRAM and DDR5 in an LPX rack for joint decode execution.
+
+  request["Decode request"] --> runtime["Inference runtime"]
+
+  subgraph vrack ["Vera Rubin NVL72 rack"]
+    rubin["72 Rubin GPUs"]
+    hbm["20.7 TB HBM4"]
+    hbm --> rubin
+  end
+
+  subgraph lpxrack ["Groq 3 LPX rack"]
+    lpu["256 Groq 3 LPUs"]
+    lpxfabric["Direct chip-to-chip scale-up: 640 TB/s per rack"]
+    sram["128 GB SRAM: 40 PB/s bandwidth"]
+    ddr["12 TB DDR5"]
+    lpu <-->|chip-to-chip links| lpxfabric
+    sram --> lpu
+    ddr --> lpu
+  end
+
+  runtime --> rubin
+  runtime --> lpu
+  rubin -.->|joint layer execution during decode| lpu
+  lpu -.-> rubin
+  rubin --> output["Generated tokens"]
+  lpu --> output
+```
+
+*Functional inference view; the dotted GPU–LPU relationship does not specify a
+physical interconnect. Sources: the official [Vera Rubin](https://www.nvidia.com/en-sg/data-center/vera-rubin-nvl72/)
+and [Groq 3 LPX](https://www.nvidia.com/en-sg/data-center/lpx/) product pages.*
+
+### DGX Vera Rubin NVL72 integration {#dgx-vera-rubin-topology}
+
+The DGX variant adds a specified network, software, management, and support
+envelope around the Vera Rubin compute domain. This is the distinction between
+the platform-level NVL72 entry and the integrated DGX system.
+
+```mermaid
+flowchart TB
+  accTitle: Integrated topology of DGX Vera Rubin NVL72
+  accDescr: The DGX rack packages a 72-GPU and 36-CPU Vera Rubin compute domain with nine L1 NVLink switches, more than 144 ConnectX-9 interfaces, more than 18 BlueField-4 interfaces, and the DGX software stack.
+
+  subgraph dgx ["DGX Vera Rubin NVL72"]
+    software["Mission Control, AI Enterprise, and DGX OS"]
+    compute["36 Vera CPUs and 72 Rubin GPUs"]
+    nvls["9 L1 NVLink switches"]
+    cx[">144 ConnectX-9 800 Gb/s interfaces"]
+    bf[">18 dual-port BlueField-4 400 Gb/s interfaces"]
+
+    compute <-->|NVLink scale-up| nvls
+    compute -->|workload data path| cx
+    software -.->|provision and operate| compute
+    software -.->|manage| bf
+  end
+
+  cx -->|InfiniBand or Ethernet| cluster["DGX SuperPOD or other scale-out cluster"]
+  bf -->|infrastructure services| management["Management, tenant, and storage networks"]
+```
+
+*Logical DGX integration view, not a port-to-port wiring diagram. Source:
+[DGX Vera Rubin NVL72 product page](https://www.nvidia.com/en-sg/data-center/dgx-vera-rubin-nvl72/).*
+
+### HGX and DGX Rubin NVL8 {#rubin-nvl8-topology}
+
+Both NVL8 offerings center on eight Rubin GPUs and an NVLink switch fabric.
+HGX leaves the complete server integration to an OEM and supports Vera or x86
+hosts; DGX fixes the host, networking, software, and support configuration.
+
+```mermaid
+flowchart LR
+  accTitle: Logical topology of HGX and DGX Rubin NVL8 systems
+  accDescr: Eight Rubin GPUs connect through an NVLink switch fabric inside an HGX OEM platform or DGX integrated server, with host processors and external networking determined by the delivery model.
+
+  hgxhost["HGX host: one Vera CPU or OEM-defined x86"]
+  dgxhost["DGX host: two Intel Xeon 6776P CPUs"]
+
+  subgraph nvl8 ["Rubin NVL8 compute node"]
+    host["Selected host and system memory"]
+    gpu8["8 Rubin SXM GPUs and 2.3 TB HBM4"]
+    fabric["NVLink Switch fabric: 28.8 TB/s"]
+    networkio["External network interfaces"]
+
+    host -->|host attachment| gpu8
+    gpu8 <-->|NVLink| fabric
+    gpu8 -->|workload data path| networkio
+  end
+
+  hgxhost -.-> host
+  dgxhost -.-> host
+  networkio -->|DGX: 8 ConnectX-9 interfaces| scaleout["InfiniBand or Ethernet scale-out"]
+  networkio -->|DGX: 2 BlueField-4 DPUs| infra["Infrastructure networks"]
+```
+
+*Conceptual NVL8 topology. OEM HGX networking varies; the ConnectX and
+BlueField counts shown apply to DGX Rubin NVL8. Sources: the official
+[HGX](https://www.nvidia.com/en-sg/data-center/hgx/) and
+[DGX Rubin NVL8](https://www.nvidia.com/en-sg/data-center/dgx-rubin-nvl8/) product pages.*
+
+### RTX PRO Server family {#rtx-pro-server-topology}
+
+RTX PRO Server configurations use a conventional PCIe server boundary. The GPU
+count and model, PCIe fabric, SuperNIC, DPU, cooling, and chassis depend on the
+partner configuration.
+
+```mermaid
+flowchart LR
+  accTitle: Conceptual NVIDIA RTX PRO Server topology
+  accDescr: A partner server connects host CPUs and memory through a PCIe fabric to two or eight RTX PRO GPUs, with ConnectX or BlueField network interfaces and an optional BlueField infrastructure DPU.
+
+  subgraph server ["Partner RTX PRO Server"]
+    hostcpu["OEM host CPUs, memory, and storage"]
+    pcie["PCIe fabric; PCIe Gen 6 switch in ConnectX-8 configurations"]
+    rtx["2 or 8 RTX PRO 6000 GPUs, or 8 RTX PRO 4500 GPUs"]
+    nic["ConnectX-7, ConnectX-8, or BlueField-3 SuperNIC"]
+    dpu3["BlueField-3 DPU"]
+
+    hostcpu <-->|PCIe| pcie
+    pcie <-->|PCIe| rtx
+    pcie --> nic
+    hostcpu --> dpu3
+  end
+
+  nic -->|Ethernet or supported data-center network| datanet["Workload network"]
+  dpu3 -->|network, data access, and security services| infranet["Infrastructure network"]
+```
+
+*Conceptual partner-server topology; consult the selected OEM system for the
+complete bill of materials and lane topology. Source:
+[RTX PRO Server product page](https://www.nvidia.com/en-sg/data-center/products/rtx-pro-server/).*
+
 ## NVIDIA Vera Rubin NVL72 {#vera-rubin-nvl72}
 
 Vera Rubin NVL72 is NVIDIA's sixth-generation NVLink rack-scale platform. Its
