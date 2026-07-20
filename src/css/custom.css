@@ -1,0 +1,96 @@
+:root {
+  --ifm-color-primary: #0f766e;
+  --ifm-color-primary-dark: #0d6a63;
+  --ifm-color-primary-darker: #0c645e;
+  --ifm-color-primary-darkest: #0a524d;
+  --ifm-color-primary-light: #118279;
+  --ifm-color-primary-lighter: #12887f;
+  --ifm-color-primary-lightest: #169a90;
+  --ifm-background-color: #f7f6f2;
+  --ifm-background-surface-color: #fcfbf8;
+  --ifm-font-color-base: #172321;
+  --ifm-font-family-base:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --ifm-font-family-monospace:
+    "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  --ifm-heading-font-family: var(--ifm-font-family-base);
+  --ifm-heading-font-weight: 680;
+  --ifm-navbar-height: 4rem;
+  --ifm-code-font-size: 92%;
+  --ifm-footer-background-color: #12201f;
+  --infer-border: #d9ded9;
+  --infer-diagram-border: #314542;
+  --infer-grid-line: rgba(37, 75, 70, 0.055);
+  --infer-surface: #fcfbf8;
+  --infer-surface-raised: #ffffff;
+  --infer-surface-subtle: #efeee9;
+  --infer-text-muted: #586663;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #63c7ba;
+  --ifm-color-primary-dark: #4ebfb0;
+  --ifm-color-primary-darker: #44baaa;
+  --ifm-color-primary-darkest: #38998c;
+  --ifm-color-primary-light: #78cfc4;
+  --ifm-color-primary-lighter: #82d3c9;
+  --ifm-color-primary-lightest: #a1dfd7;
+  --ifm-background-color: #101817;
+  --ifm-background-surface-color: #15201f;
+  --ifm-font-color-base: #e0e9e7;
+  --ifm-footer-background-color: #0c1211;
+  --infer-border: #2a3a37;
+  --infer-diagram-border: #435b57;
+  --infer-grid-line: rgba(154, 202, 195, 0.045);
+  --infer-surface: #15201f;
+  --infer-surface-raised: #192725;
+  --infer-surface-subtle: #0d1514;
+  --infer-text-muted: #a2b3af;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-feature-settings: 'kern';
+  text-rendering: optimizeLegibility;
+}
+
+.navbar {
+  border-bottom: 1px solid var(--infer-border);
+  background: color-mix(in srgb, var(--ifm-background-color) 92%, transparent);
+  box-shadow: none;
+  backdrop-filter: blur(12px);
+}
+
+.navbar__title {
+  letter-spacing: -0.03em;
+}
+
+.navbar__link {
+  font-size: 0.88rem;
+}
+
+.footer--dark {
+  border-top: 1px solid #2a3a37;
+}
+
+.markdown h1:first-child {
+  letter-spacing: -0.045em;
+}
+
+.markdown h2 {
+  letter-spacing: -0.025em;
+}
+
+.theme-doc-markdown {
+  max-width: 52rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
