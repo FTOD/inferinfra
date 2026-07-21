@@ -1,11 +1,11 @@
 ---
 title: "第 8 层：设备 Kernel 与算子实现"
-description: 在设备上实现推理算子的具体分块并行程序。
+description: Tensor Program 与 Launch Parameter 如何成为设备上的具体并行程序。
 tags:
   - software
   - inference-stack
   - kernels
-last_reviewed: 2026-07-20
+last_reviewed: 2026-07-21
 status: active
 kind: software
 software_categories:
@@ -18,64 +18,150 @@ slug: /software/device-kernels-and-operator-implementations/
 
 ## 概要 {#summary}
 
-设备 Kernel 是 GPU、NPU、CPU 或其他加速器执行的具体并行程序。GEMM、Attention、Softmax 和 Layer Normalization 是算子；Kernel 实现决定如何对它们进行分块、映射、流水化和同步，以及如何使用目标设备的指令与内存层次。
+Device Kernel 是在 GPU、NPU、CPU 或其他 Accelerator 上执行的具体并行程序。GEMM、Attention、Softmax 与 Layer Normalization 定义数学结果；第 8 层决定如何把工作映射成 Tile、Thread/Core、Instruction 与 Memory Hierarchy。
 
-这是图中最低的逻辑软件层。它向下产生设备任务，其约束直接来自硬件资源。
+这是本图最低的逻辑软件层。它产生可执行设备代码；被启动后则更新 Output Buffer。它直接受硬件和上层语义契约约束。
 
-## 抽象边界 {#abstraction-boundary}
+## 输入 {#abstraction-boundary}
 
-一个算子可能需要多个 Kernel，一个融合 Kernel 也可能实现多个算子的一部分。Kernel 实现需要选择：
+### 上游输入 {#upstream-inputs}
 
-- Tile 形状与任务分解；
-- Thread、Warp、Work-group、Core 或 Vector 映射；
-- Register、Cache、Shared Memory、SRAM 与 Global Memory 的使用方式；
-- 向量宽度与矩阵或 Tensor 指令；
-- Kernel 内部的同步与通信；
-- Software Pipeline Stage 与指令排序；
-- 哪些中间值需要融合、物化或重新计算。
+Compiler 或 Library 提供：
 
-Kernel 可以用 CUDA C++、HIP C++、汇编或更高层 Kernel DSL 编写。[Triton 语言与编译器论文](https://www.eecs.harvard.edu/~htk/publication/2019-mapl-tillet-kung-cox.pdf)以分块张量程序作为抽象。本层的 Triton 语言与第 3 层的 NVIDIA Triton Inference Server 无关。
+- Operation/Tensor-program Semantics，包括 Reduction 与允许的 Reassociation/Approximation；
+- Tensor Extent、Stride、Layout、Dtype、Alignment 与 Buffer Address/Symbolic Pointer；
+- Target Architecture、可用 Instruction、Memory Space 与 Resource Limit；
+- Fusion Boundary 与所需 Synchronization/Ordering；
+- Launch-time Scalar 与 Dynamic Dimension。
 
-## 优化什么 {#optimization-targets}
+Kernel 不能只从 Packed Byte 猜测 Quantization Scale、Masking Semantics 或 Output Layout；它们必须属于上游契约。
 
-| 资源或影响 | 典型关注点 |
+### 本层参数 {#layer-local-parameters}
+
+Kernel 参数包括 Tile/Block Size、Work-group/Warp Count、Vector Width、Software-pipeline Stage、Unroll Factor、Traversal Order、Shared-memory Allocation、Persistent Strategy 与 Split-reduction Scheme。它们可能由人工、生成器或 Autotuning 选择。
+
+Launch Dimension 同时由 Runtime Shape 与这些 Kernel Parameter 推导。模型权重和 Input Tensor 是 Operand，而非调优参数。
+
+### 具体输入示例 {#input-example}
+
+```text
+operation:
+  C[M,N] = A[M,K] @ B[K,N]
+  A/B/C=f16, accumulation=f32, row-major, M=128, N=256, K=512
+
+target:
+  GPU 架构 G，具有 Matrix Instruction 与片上 Shared Memory
+
+本层参数：
+  BLOCK_M=64, BLOCK_N=64, BLOCK_K=32
+  num_warps=4, num_stages=3, GROUP_M=8
+```
+
+Matrix Equation、Shape、Layout 与 Target 是上游事实；Tile Size、Warp、Stage 与 Traversal Group 选择一个第 8 层实现。
+
+## 内部抽象 {#internal-abstraction}
+
+第 8 层把 Operation 转换成**并行程序与 Memory Schedule**：
+
+| 实体 | 表示的信息 |
 | --- | --- |
-| Global Memory | Coalescing、Alignment、数据移动字节数与 Transaction 数量 |
-| 片上存储 | Tile 复用、Bank Conflict 与容量 |
-| Register | 复用与寄存器压力、Spill 之间的权衡 |
-| 并行执行 | Occupancy、负载均衡与可用独立任务 |
-| 专用单元 | 向量宽度与矩阵/Tensor 指令利用率 |
-| Pipeline | 隐藏内存和指令延迟 |
-| 融合 | 减少数据移动和 Launch，但扩大 Live State |
+| Iteration/Tile Space | 一个 Program Instance 计算哪块 Output/Reduction Region |
+| Thread/Core Mapping | 哪个 Lane、Warp、Work-group、Vector 或 Core 拥有各 Element |
+| Memory Access | Address Calculation、Vectorization、Coalescing、Alignment 与 Masking |
+| On-chip Storage | Shared-memory/SRAM Tile、Register、Double Buffer 与 Lifetime |
+| Instruction Schedule | Load、Matrix/Vector Operation、Reduction、Store 与 Pipeline Stage |
+| Synchronization | Barrier、Atomic、Warp Operation 或 Cross-core Communication |
+| Launch Contract | Grid/Work-group Dimension、Argument、Dynamic Shared Memory 与 Support Guard |
 
-这些选择与形状和硬件相关。更大的 Tile 可以提高复用，却可能增加 Register 或片上存储占用，最终降低 Occupancy。融合可以避免一次 HBM 往返，却也可能生成难以调度或形状覆盖有限的 Kernel。
+CUDA 用 Grid、Thread Block、Thread 与 Memory Space 表达它。Triton Language 使用 Blocked Tensor Program，由 Compiler 映射到 Target。即使最终 Register Allocation 与 Instruction Scheduling 稍后发生，Kernel DSL 也已有具体的第 8 层抽象。
 
-[FlashAttention 论文](https://arxiv.org/abs/2205.14135)展示了这一层对整个系统的重要性：它把精确 Attention 视为 I/O-aware 算法，通过 Tiling 减少高带宽内存（HBM）与片上 SRAM 之间的数据传输。在保持 Attention 数学结果的同时，具体数据移动方式发生了改变。
+### 具体抽象示例 {#abstraction-example}
+
+GEMM 输入成为 Tiled Program：
+
+```text
+parallel for tile (m, n) in grid(ceil(M/64), ceil(N/64)):
+  acc[64,64] = 0.0f
+  for k in 0..K step 32:
+    a_tile = load A[m:m+64, k:k+32] with boundary mask
+    b_tile = load B[k:k+32, n:n+64] with boundary mask
+    acc += matrix_multiply(a_tile, b_tile)
+  store cast_f16(acc) -> C[m:m+64, n:n+64] with boundary mask
+```
+
+`GROUP_M=8` 可以改变 `(m,n)` Tile 到 Program Instance 的分配顺序，以改善 Cache Reuse；`num_stages=3` 描述 Load 与 Compute 的重叠。两者都不改变 GEMM 的逻辑输出 Shape。
+
+## 优化与决策 {#optimization-targets}
+
+| 决策 | 预期效果 | 限制资源或风险 |
+| --- | --- | --- |
+| Tile Shape 与 Traversal | 增加 Data Reuse 与 Cache Locality | Edge Waste 与 On-chip Capacity |
+| Coalesced/Vectorized Access | 减少 Memory Transaction | Alignment、Stride 与 Masking |
+| Register/Shared-memory Allocation | 让 Value 靠近 Compute 复用 | Occupancy 与 Spill |
+| Matrix/Vector Instruction Mapping | 提高有效 Instruction Throughput | Shape、Dtype 与 Alignment 支持 |
+| Software Pipelining | 隐藏 Load/Instruction Latency | Live State 与 Synchronization |
+| Persistent Work Mapping | 摊销 Launch/State 并改善 Reuse | Load Balance 与 Residency |
+| Fusion | 移除 Intermediate Traffic 与 Launch | Register Pressure 与 Shape Coverage |
+| Recompute | 节省 Storage/Traffic | 额外 Arithmetic 与 Numerical Effect |
+
+对示例而言，增大 `BLOCK_N` 可能复用更多 `A`，却需要更多 Accumulator Register，从而减少 Resident Block。Autotuning 应面向有代表性的 `(M,N,K)` Group 搜索合法配置，并使用准确 Target/Software Context 缓存结果。
+
+FlashAttention 是更大的案例：它保持 Exact Attention，同时改变 Tiled Algorithm，减少 HBM 与片上 SRAM 之间的传输，说明 Memory Hierarchy 中的 Bytes Moved 可能比 Operator Arithmetic Count 更关键。
+
+## 输出契约 {#output-contract}
+
+执行前，第 8 层产生：
+
+- Device Binary 或 Lower Target Code，以及所需 Architecture/Feature；
+- Kernel Symbol/Signature 与 Argument Layout；
+- Launch-grid Formula 与 Dynamic Shared-memory Requirement；
+- 支持的 Shape/Dtype/Alignment Domain 与 Dispatch Guard；
+- 可获得时的 Register/On-chip Storage 等 Resource Metadata；
+- Caller 依赖的 Numerical/Synchronization Behavior。
+
+第 6 层启动制品后，可观察输出是更新的 Device Memory 和 Completion/Error State。GEMM 示例承诺在 Launch Completion Event 后，`C[128,256]` 才包含所定义的 f16 结果，而不是 Asynchronous Launch API 返回时。
+
+此边界之下不需要另一种软件表示；Device Driver、Firmware、ISA 与硬件执行程序。硬件属性在[硬件平台](../hardware/index.md)中规范记录。
 
 ## Kernel 与算法语义 {#kernel-versus-algorithm-semantics}
 
-第 1 层决定什么结果是可接受的，第 8 层在机器上实现这份契约。运算重排、近似或低精度指令都可能改变数值行为，因此这一边界并不意味着可以忽略语义。Kernel 验证不应只测速度，还应在代表性形状和困难数值条件下与参考输出比较。
+第 1 层规定可接受结果，第 8 层在机器上实现它。Reassociation、Approximate Math、Reduced Precision、Atomic 与 Race Behavior 可能改变数值语义。因此 Kernel Validation 除性能测试外，还需要代表性 Shape 与困难数值。
+
+## 常见失败模式 {#common-failure-modes}
+
+| 问题 | 缺失的抽象事实 | 症状 |
+| --- | --- | --- |
+| 只 Benchmark 一个有利 Shape | 漏掉 Support/Dispatch Domain | 真实 Shape Regression 或 Fallback |
+| 假设 Tile 越大越好 | 未建模 Register/Shared Memory | Occupancy 降低或 Spill |
+| 只按 Launch Count 判断 Fusion | 漏掉 Live State 与新 Bottleneck | Launch 更少但 Kernel 更慢 |
+| 只按物理存储解释 Packed Dtype | 缺少 Scale/Packing Semantics | 数值结果错误 |
+| Boundary Mask/Alignment Guard 错误 | 缺少 Edge-domain Constraint | Out-of-bounds 或边界值错误 |
+| Microbenchmark 忽略 Caller Layout | 漏掉 Reorder/Dispatch Cost | 模型级无加速 |
 
 ## 评估问题 {#evaluation-questions}
 
-- Benchmark 使用哪些准确的形状、Stride、布局和数据类型？
-- 算子延迟和实际带宽或 FLOP Rate 是多少？
-- 每个相关内存层次移动多少字节？
-- Occupancy、Register、片上存储与 Spill 情况如何？
-- 实际执行哪些硬件指令，专用单元是否得到利用？
-- 计入 Dispatch 和布局之后，融合是否仍减少端到端工作？
-- 是否记录正确性容差和参考输出？
-
-Kernel Microbenchmark 必不可少，但并不充分。结果还必须放回具体模型、Batch、序列形状、Runtime 和服务工作负载中测量。
+- 进入实现的确切 Operation/Tensor Program、Shape、Layout 与 Target 是什么？
+- 哪些 Knob 是第 8 层参数，其 Validity Domain 是什么？
+- 如何表示 Iteration Space、Thread/Core、Memory 与 Instruction？
+- Latency、Achieved Bandwidth/FLOP Rate 和各 Memory Level Bytes 是多少？
+- Register、On-chip Storage、Occupancy 与 Spill 如何？
+- Fusion 在计入 Dispatch/Layout 后是否减少端到端工作？
+- 是否说明 Correctness Tolerance、Reference Output 与 Numerical Mode？
+- 所选 Kernel 是否在 Model/Service Workload 内测量？
 
 ## 相关层级 {#related-layers}
 
-- 上一层：[算子库与集合通信库](./operator-and-collective-libraries.md)
-- 工作负载契约：[模型与推理算法](./model-and-inference-algorithm.md)
-- 硬件载体：[硬件平台](../hardware/index.md)
+- Plan/Dispatch Provider：[Operator 与集合通信库](./operator-and-collective-libraries.md)
+- 提交：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
+- 语义工作负载：[模型与推理算法](./model-and-inference-algorithm.md)
+- 硬件基础：[硬件平台](../hardware/index.md)
 - 总览：[软件栈](./index.md)
 
 ## 资料来源 {#sources}
 
 - Tillet、Kung 与 Cox，[《Triton: An Intermediate Language and Compiler for Tiled Neural Network Computations》](https://www.eecs.harvard.edu/~htk/publication/2019-mapl-tillet-kung-cox.pdf)，MAPL 2019。
+- [Triton Matrix Multiplication Tutorial](https://triton-lang.org/main/getting-started/tutorials/03-matrix-multiplication.html)。
+- [CUDA Programming Guide：Programming Model](https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html)。
 - Dao 等，[《FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness》](https://arxiv.org/abs/2205.14135)，NeurIPS 2022。
+
+资料与链接检查于 2026-07-21。

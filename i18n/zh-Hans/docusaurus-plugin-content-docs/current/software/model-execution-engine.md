@@ -1,11 +1,11 @@
 ---
 title: "第 4 层：模型执行引擎"
-description: 已加载的模型或 Session 如何把调度后的输入转换为完整推理步骤。
+description: 已加载模型如何把计划工作与模型制品转成完整推理步骤。
 tags:
   - software
   - inference-stack
   - execution-engine
-last_reviewed: 2026-07-20
+last_reviewed: 2026-07-21
 status: active
 kind: software
 software_categories:
@@ -18,69 +18,169 @@ slug: /software/model-execution-engine/
 
 ## 概要 {#summary}
 
-模型执行引擎向上提供已加载的 Model 或 Session。它接收服务调度器选出的 Tensor Batch 或 Token Step，并执行 Forward、Prefill 或 Decode。执行引擎协调完整模型的执行；更下层负责计算图编译、设备任务提交和具体算子实现。
+模型执行引擎拥有已加载的 Model/Session，并实现一次完整 Forward、Prefill 或 Decode Step。它连接服务 Scheduler 的模型级工作与 Compiler Artifact、Operator Library 和 Device Command。
 
-在这一层，模型覆盖范围、数值格式、持久执行状态和多设备策略会共同形成可执行的模型级计划。
+这一层的核心抽象不是单个 Operator，而是绑定了 Weight、State、Backend、Memory 和 Entry Point 的可执行模型实例。
 
-## 抽象边界 {#abstraction-boundary}
+## 输入 {#abstraction-boundary}
 
-执行引擎通常负责：
+第 4 层有多个 Producer，并不存在唯一的“上一层文件”。
 
-- 加载、转换、分片和存储模型权重；
-- 创建 Session 或可执行模型实例；
-- 绑定输入、输出、Workspace 和持久状态；
-- 选择 Backend 或算子实现；
-- 调用 Forward、Prefill 或 Decode；
-- 管理 LLM 的 KV cache 布局与生成循环状态；
-- 执行 Tensor、Pipeline、Data 或 Expert Parallelism；
-- 在优化路径无法处理某个算子或形状时执行 Fallback。
+### 上游与外部输入 {#upstream-inputs}
 
-ONNX Runtime 根据有序的 [Execution Provider](https://onnxruntime.ai/docs/execution-providers/)对计算图进行分区。OpenVINO 则提供由[设备 Plugin 和执行模式](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes.html)支持的统一推理接口。vLLM 和 SGLang 等 LLM 系统也包含模型执行组件，尽管它们同时覆盖服务层和 Kernel 层。
+- **来自第 3 层的计划工作：** 被选中的请求/序列、Entry Point、Packed Input、Position/Mask、State Handle 与 Completion Mapping。
+- **来自第 2 层的模型包：** Graph/Signature、Weight、Constant、State Semantics、Shape Constraint 与 Operator Definition。
+- **来自第 5 层的编译制品：** Target Executable、Guard、Entry-point ABI、Memory Plan 与所需 Library/Kernel Call。
+- **Device/Backend Capability：** 可用设备、内存、Operator Coverage、通信拓扑，以及下层 Completion/Error。
 
-## 优化什么 {#optimization-targets}
+Scheduler 决定“哪些工作已就绪”，并不决定权重如何 Shard 或哪个 Backend 执行 Operator。
 
-执行引擎在保持受支持语义和可预测行为的前提下，减少模型级执行时间和内存占用。重要决策包括：
+### 本层参数 {#layer-local-parameters}
 
-| 决策 | 模型级影响 |
+Engine 配置通常包括 Backend/Provider Order、Numerical/Quantization Policy、Weight/KV Layout、Memory Budget、Model Instance 数量、Parallelism/Sharding Strategy、Graph Capture Policy、Workspace Limit 与 Fallback Behavior。
+
+它们不同于 Model Parameter（权重）和 Request Parameter（`temperature`、Requested Output）。Engine 会消费后两者，但不能把它们当作本层调优开关。
+
+### 具体输入示例 {#input-example}
+
+```text
+模型包：
+  entrypoint decode(token_ids[B,1], positions[B], cache_handles[B]) -> logits[B,V]
+  weights = checkpoint W; B in [1,32]
+
+计划工作：
+  requests=[A,B], token_ids=[42,17], positions=[800,20], caches=[cache_A,cache_B]
+
+编译制品：
+  decode_profile_1_8 for 1 <= B <= 8; target=gpu0; workspace=64 MiB
+
+本层参数：
+  tensor_parallel=2, weight_dtype=int4, kv_dtype=fp16,
+  workspace_limit=1 GiB, fallback=reject
+```
+
+模型制品与计划步骤是 Handoff；`tensor_parallel=2` 与 Fallback Policy 是第 4 层参数；实际权重仍是模型状态。
+
+## 内部抽象 {#internal-abstraction}
+
+Engine 把输入转换成一个**已加载模型实例与执行计划**：
+
+| 实体 | 表示的信息 |
 | --- | --- |
-| 权重与 KV cache 布局 | 容量、局部性与转换开销 |
-| 数值格式与量化 | 容量、带宽、快速路径覆盖和质量 |
-| Backend 或算子 Dispatch | 覆盖范围与实际性能 |
-| Graph 或 Command Capture 复用 | 重复步骤中的宿主与 Launch 开销 |
-| Workspace 与 Buffer 复用 | 峰值内存与分配开销 |
-| 并行策略 | 单设备内存、通信量与关键路径 |
-| Fallback 策略 | 正确性覆盖与性能断崖 |
+| `ModelInstance` | Entry Point、Target Device、已加载/分片权重与 Lifecycle |
+| `ExecutionPlan` | 有序 Model Region、Backend Assignment、Collective 与 Dependency |
+| `TensorBinding` | Logical Value 到具体 Buffer/View、Shape、Layout、Dtype 与 Device 的映射 |
+| `StateStore` | Request/Model State Handle、Ownership、物理 KV Layout 与更新规则 |
+| `ArtifactVariant` | Shape/Precision Specialization、Guard、Compiled Module 与 Compatibility |
+| `FallbackRoute` | Unsupported Region/Input 和替代 Backend/Error Policy |
 
-因此，执行引擎需要的不只是快速 Kernel。部署可能受限于权重容量、KV cache 增长、算子之间的同步点，或者一个破坏整条优化路径的不支持节点。
+这一抽象保留模型级身份：某个 Cache Block 属于请求 A；某个 Collective 合并一条 Projection 的两个 Shard；某个编译 Variant 只在 Shape Guard 内有效。下层可能只看到 Buffer 与 Command。
 
-## 与相邻层的区别 {#adjacent-layers}
+### 具体抽象示例 {#abstraction-example}
 
-- **服务调度器**决定应运行哪些请求或 Token Step。
-- **执行引擎**决定如何实现选中的模型步骤。
-- **编译器**变换捕获到的计算图和张量程序。
-- **设备 Runtime**提交数据复制、Kernel 和 Collective。
-- **算子库和 Kernel**实现执行引擎所需的计算原语。
+上面的输入可以变成：
 
-这些是逻辑边界。TensorRT、ONNX Runtime、OpenVINO、TensorRT-LLM、vLLM 和 SGLang 都会打包多个角色。描述这些系统时，应明确一项论断针对哪个角色，并在架构随版本变化时固定具体版本。
+```text
+ModelInstance decoder-0:
+  ranks = [gpu0, gpu1]
+  weights = shard(checkpoint W, axis=output_channel, dtype=int4)
+  variants.decode = [{guard: 1 <= B <= 8, artifact: decode_profile_1_8}]
+
+ExecutionPlan step-103:
+  bind token_ids -> input_buffer[2,1]
+  bind cache rows -> {A: physical_blocks_A, B: physical_blocks_B}
+  run decode shard on gpu0 and gpu1
+  all_reduce(partial_projection)
+  update cache mappings for A and B
+  return logits rows -> {A, B}
+```
+
+这个表示比第 3 层的 Step Plan 更具体，但仍不暴露 GEMM Tile Size 或 Thread Mapping。
+
+## 优化与决策 {#optimization-targets}
+
+Engine 决策作用于 Loaded-model Abstraction：
+
+| 决策 | 模型级影响 | 约束 |
+| --- | --- | --- |
+| Weight/KV Placement 与 Layout | Capacity、Locality 与转换成本 | Model/State Semantics 与 Device Memory |
+| Quantized Artifact Selection | Weight Traffic 与 Fast Path | Accuracy 与可用 Kernel |
+| Backend Partition/Dispatch | Coverage 与实际性能 | 跨 Backend Copy 与 Operator Support |
+| Variant/Graph Reuse | 降低 Host/Launch Overhead | Shape Guard 与稳定 Address/Control Flow |
+| Workspace/Buffer Reuse | 降低 Peak Memory 与 Allocation Cost | Lifetime 与 Concurrency |
+| Tensor/Pipeline/Expert Parallel Plan | Per-device Memory 与 Critical Path | Topology、Collective 与 Load Balance |
+| Fallback Route | 扩大正确性覆盖 | Performance Cliff 与可预测性 |
+
+在示例中，`B=2` 选择 `decode_profile_1_8`；Engine 绑定两个请求 Cache，启动 Tensor-parallel Shard，然后合并 Partial Result。若 `B=12`，必须选择另一个有效制品、请求编译、使用 Fallback 或拒绝；强行运行超出 Guard 的制品不是优化。
+
+ONNX Runtime 的 Execution Provider 是 Graph Partition/Provider Assignment 的实际例子。TensorRT 把生成 Serialized Engine 的 Build Phase 与创建 Execution Context 并执行的 Runtime Phase 分开。产品可能组合多层角色，所以论述时应标明组件和版本。
+
+## 输出契约 {#output-contract}
+
+第 4 层沿不同边产生不同输出。
+
+### 返回第 3 层的结果 {#serving-output}
+
+- Per-request Logit、Sampled Token 或 Requested Tensor；
+- 更新后的逻辑 State/Cache Handle 与 Sequence Position；
+- Batch Row 到 Request ID 的映射；
+- Completion Status、Timing/Usage Signal 与归因后的 Error。
+
+对示例而言，结果在概念上是 `{A: (logits_A, cache_A'), B: (logits_B, cache_B')}`，即使 Logit 暂时存成一个 `[2,V]` Tensor。
+
+### 向下或横向交付的工作 {#lower-output}
+
+- 没有有效 Artifact 时，交给第 5 层的 Compile Request，其中含 IR、Target、Shape、Precision 与 Constraint；
+- 交给第 6 层的 Executable Entry-point Call、Buffer Binding 与 Command Dependency；
+- 交给第 7 层的 Operation/Collective Descriptor 与 Workspace Preference；
+- Engine 自己保留的 State Update 与 Artifact/Cache Metadata。
+
+优化后的 `ExecutionPlan` 本身通常就是输出，不必再序列化为第二种格式。[第 5 层](./graph-tensor-compilation-and-optimization.md)定义 Compiler I/O，[第 6 层](./device-runtime-and-command-submission.md)定义命令提交。
+
+## 执行引擎与相邻层 {#adjacent-layers}
+
+- 第 3 层决定哪些 Request/Token Step 应运行。
+- 第 4 层把工作绑定到已加载模型、状态、制品与设备。
+- 第 5 层变换 Graph/Tensor IR，并可能返回 Compiled Variant。
+- 第 6 层提交具体设备命令。
+- 第 7、8 层提供 Primitive Plan 与 Implementation。
+
+这些是逻辑角色。ONNX Runtime、OpenVINO、TensorRT、vLLM 与 SGLang 都可能打包多个角色。
+
+## 常见失败模式 {#common-failure-modes}
+
+| 问题 | 缺失信息 | 症状 |
+| --- | --- | --- |
+| 只有不透明 State Pointer | Request Identity/Lifetime | Cache Corruption 或不安全复用 |
+| 不检查 Guard 就选 Variant | Shape Validity Domain | 错误结果或运行失败 |
+| 静默 Backend Fallback | Coverage/Route 被隐藏 | 巨大且不可预测的延迟跳变 |
+| 只计算 Weight Memory | 漏掉 KV、Workspace、Temporary 与 Replica | 真实并发下 OOM |
+| Parallelism 不包含 Topology | 过早抽掉 Communication Edge | 设备更多但 Critical Path 更长 |
+| Output Row 未关联 Request | 丢失 Scheduler Mapping | Response/State 关联错误 |
 
 ## 评估问题 {#evaluation-questions}
 
-- 哪些模型结构、算子、形状和数值格式具有原生路径？
-- 遇到不支持的算子或形状时会发生什么？
-- 权重、KV cache、Workspace 和临时 Buffer 分别占用多少内存？
-- 在明确的 Batch 和序列形状下，Prefill 与 Decode 耗时是多少？
-- 哪些 Graph Capture 或编译产物会跨步骤复用？
-- 执行计划假设了什么并行方式和拓扑？
-- 在选定精度下，是否与参考实现进行输出检查？
+- 哪些模型结构、Operator、Shape 与 Numerical Format 有 Native Path？
+- 内部 Execution Plan 表示什么，何时重建？
+- 哪些 Guard 选择 Compiled/Captured Variant？
+- Weight、KV、Workspace 与 Temporary Buffer 如何放置和归属？
+- Operator、Shape 或 Device 不支持时会怎样？
+- 指定 Shape/Concurrency 下的 Prefill/Decode 时间和内存是多少？
+- Parallel Execution 隐含什么 Topology Assumption？
+- Output 是否对照第 1 层 Reference Semantics 验证？
 
 ## 相关层级 {#related-layers}
 
-- 上一层：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
-- 下一层：[图/张量编译与优化](./graph-tensor-compilation-and-optimization.md)
+- 工作 Producer：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
+- 模型制品：[框架与模型表示](./framework-and-model-representation.md)
+- Compiler：[图/张量编译与优化](./graph-tensor-compilation-and-optimization.md)
+- 命令提交：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - 总览：[软件栈](./index.md)
 
 ## 资料来源 {#sources}
 
 - [ONNX Runtime Execution Provider](https://onnxruntime.ai/docs/execution-providers/)。
 - [OpenVINO 推理设备与模式](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes.html)。
-- [TensorRT 构建与 Runtime 阶段](https://docs.nvidia.com/deeplearning/tensorrt/latest/architecture/how-trt-works.html)。
+- [TensorRT 工作原理](https://docs.nvidia.com/deeplearning/tensorrt/latest/architecture/how-trt-works.html)。
+
+资料与链接检查于 2026-07-21。

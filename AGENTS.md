@@ -139,6 +139,91 @@ Software pages should emphasize:
 
 Do not turn a software page into a full user manual. Prefer links to upstream installation and API documentation.
 
+#### Writing software-stack layer pages
+
+A page that explains one logical layer of the inference software stack must be
+organized around the layer's contract, internal abstraction, transformations,
+and handoff. Use the following order so that a reader sees the represented
+objects before reading a list of optimizations:
+
+1. **Inputs.** Separate inputs by provenance:
+   - **upstream or external inputs** are artifacts, values, requests, or
+     constraints produced outside this layer;
+   - **layer-local parameters** are policies, budgets, target descriptions,
+     tuning knobs, and configuration supplied specifically to control this
+     layer.
+2. **Internal abstraction.** Explain how the layer converts its incoming
+   objects into the representation on which it reasons. Describe the entities,
+   relations, invariants, ownership, state, and constraints retained by that
+   representation.
+3. **Optimizations and decisions.** Only after the abstraction is concrete,
+   explain which transformations or searches operate on it, what objective they
+   optimize, and which invariants constrain them.
+4. **Outputs.** State what is handed to each actual consumer and the minimum
+   semantics that consumer may rely on. If the optimized internal
+   representation is itself the output, say so briefly instead of inventing a
+   separate materialization stage.
+
+Immediately follow the first explanation of an input contract and of an
+internal abstraction with a small concrete example. Prefer typed pseudo-records,
+tensor shapes, compact pseudo-IR, or a short scheduling/command trace over a
+product-specific tutorial. Continue the same example through optimization and
+output where that makes the transformation easier to follow.
+
+Do not use *parameter* ambiguously. Distinguish at least:
+
+- model parameters such as weights;
+- runtime data supplied for one invocation;
+- persistent or request-scoped state;
+- layer-local configuration and optimization parameters.
+
+The numbered stack is a logical map, not a strict linear pipeline. A layer may
+consume several producers, skip an adjacent numbered layer, call a lower layer,
+or return an artifact to the component that invoked it. Name the real producer
+and consumer for every important handoff. Use **upstream/external input** rather
+than **previous-layer output** when the numbered predecessor is not the actual
+producer. Show data, control, and configuration paths separately when combining
+them would obscure the contract.
+
+Keep **model/task requirements** separate from **deployment/service
+requirements**. The model-and-algorithm layer is mathematical: it defines the
+task, input/output domain, model state and parameters, inference procedure, and
+quality/accuracy or correctness criteria. Request arrival processes, queueing,
+deadlines, TTFT/TPOT, throughput or goodput, availability, fairness, and other
+QoS objectives are not model semantics. They enter the serving layer through a
+separate deployment contract after a callable model exists. A model's operation
+count, state growth, and dependency structure may be reported as consequences
+for lower layers, but do not merge those consequences with service QoS.
+
+Keep ownership decisions at their canonical layer. When an input or output
+semantic is already defined on an adjacent page, summarize only the fields
+needed at the current boundary and link to the canonical section. Do not repeat
+the adjacent page's implementation discussion or optimization list.
+
+For a software-stack layer page, prefer this section skeleton, adapting names
+only when a layer genuinely requires it:
+
+```markdown
+## Summary
+## Inputs
+### Upstream and external inputs
+### Layer-local parameters
+### Concrete input example
+## Internal abstraction
+### Concrete abstraction example
+## Optimizations and decisions
+## Output contract
+## Common failure modes
+## Evaluation questions
+## Related layers
+## Sources
+```
+
+The stack overview is different: it should define the shared reading method,
+show the non-linear handoffs, and link to canonical layer pages. Keep its layer
+summaries compact rather than duplicating every layer's input, abstraction,
+optimization, and output sections.
+
 ### Hardware Platforms
 
 Hardware pages cover both chips and deployable systems.
