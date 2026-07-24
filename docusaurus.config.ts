@@ -11,6 +11,7 @@ const config: Config = {
   baseUrl: '/inferinfra/',
   organizationName: 'FTOD',
   projectName: 'inferinfra',
+  trailingSlash: true,
 
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',

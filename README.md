@@ -62,6 +62,14 @@ requirements.
 
 ## Deployment configuration
 
-`docusaurus.config.ts` currently uses the repository's GitHub organization and
-name (`FTOD/inferinfra`) as the GitHub Pages deployment target. Update `url` and
-`baseUrl` before deploying somewhere else or attaching a custom domain.
+`docusaurus.config.ts` uses `FTOD/inferinfra` as a GitHub Pages project site.
+The production URL is <https://ftod.github.io/inferinfra/>.
+
+Pull requests run the site validation workflow. A push to `main` runs the
+deployment workflow, which builds both locales and publishes `build/` with the
+official GitHub Pages actions. The deployment can also be started manually from
+the repository's Actions tab.
+
+Before the first deployment, set **Settings → Pages → Build and deployment →
+Source** to **GitHub Actions**. Update `url` and `baseUrl` before deploying
+somewhere else or attaching a custom domain.
