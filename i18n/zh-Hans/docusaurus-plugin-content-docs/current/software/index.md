@@ -1,6 +1,6 @@
 ---
 title: 软件栈
-description: 从输入、抽象、优化到输出契约理解 AI 推理软件栈的八层逻辑图。
+description: 从信息契约与逻辑角色出发，分层理解 AI 推理软件栈。
 tags:
   - software
   - inference-stack
@@ -12,7 +12,7 @@ slug: /software/
 
 # 软件栈 {#software-stack}
 
-模型首先为了满足任务的数学与质量要求而被设计或选定。部署是另一个阶段：它把已经表示好的模型与运行时请求流、服务质量（QoS）目标组合，再把所得工作转成硬件执行。本指南用八个逻辑层把这些关注点及其交付关系分开。
+模型首先为了满足任务的数学与质量要求而被设计或选定。部署是另一个阶段：它把已经表示好的模型与运行时请求流、服务质量（QoS）目标组合，再把所得工作转成硬件执行。本页先把完整软件栈视为一个模块，再用八个逻辑层逐步增加细节，同时保持整体边界清晰。
 
 :::info[逻辑角色，而非产品框]
 
@@ -35,7 +35,44 @@ slug: /software/
 
 相邻页面应作为规范定义。例如第 2 层定义 Callable Model Contract，第 3 层只列出调度所需字段，而不会重写 Export Semantics。
 
-## 交付关系并非线性 {#non-linear-handoffs}
+## 系统级输入 {#system-inputs}
+
+在本页的范围内，软件栈接收五类信息。它们在不同时间进入系统，不能被合并成一个含义模糊的“模型配置”对象：
+
+- **模型与任务契约：** 输入输出的含义、模型参数与逻辑状态、推理过程，以及可接受的质量或正确性；
+- **部署契约：** 工作负载分布、服务级目标（SLO）、隔离与可用性要求，以及资源约束；
+- **运行时工作：** 具体请求、调用值、取消事件，以及请求级算法选择；
+- **目标平台契约：** 可用硬件、内存与通信拓扑、支持的数值运算，以及 Runtime/Library 兼容性；
+- **软件栈本地配置：** 分别由表示、调度、编译、执行、Library、Runtime 与 Kernel 等逻辑角色拥有的策略。
+
+训练不在这个边界内，物理设备执行则位于这个边界之下。模型权重可以作为模型拥有的状态跨越边界，但不能与 Compiler Option、Serving Policy 或 Request-time Data 混为一谈。
+
+下面是一个刻意保持抽象的输入快照：
+
+```text
+SoftwareStackInput {
+  model_task:      要求的函数、模型状态与推理过程
+  deployment:      工作负载假设、SLO 与容量约束
+  runtime_work:    调用与请求级状态
+  target:          设备、拓扑与受支持的执行能力
+  local_policies:  由相应逻辑角色拥有的配置
+}
+```
+
+每个子页面只展开真正跨越该层边界的信息。
+
+## 内部抽象：契约图 {#non-linear-handoffs}
+
+在系统范围内，软件栈被表示成一张由**逻辑角色与带类型的交付关系**组成的图，而不是一种通用 IR 或严格流水线。高层视图保留四类逐步细化的信息：
+
+| 视图 | 所表示的信息 | 规范细节 |
+| --- | --- | --- |
+| 语义工作负载 | 要求的计算、模型状态、输入输出含义与允许的近似 | 第 1–2 层 |
+| 部署执行 | 请求身份与生命周期、QoS、可调度工作、已加载模型状态与结果归属 | 第 3–4 层 |
+| 可执行程序 | 面向目标平台特化的算子、Buffer、Primitive Plan 与具体并行程序 | 第 5、7、8 层 |
+| 设备工作 | 资源、命令依赖、提交、完成与错误可见性 | 第 6 层 |
+
+每个角色拥有其中一个视图上的决策，每条边说明另一个角色可以依赖哪些信息。这才是根页面的内部抽象；`StepPlan`、Command DAG 与 Tile Schedule 是子页面中的细化表示，而不是整个软件栈彼此竞争的表示。
 
 ```mermaid
 flowchart TD
@@ -85,7 +122,7 @@ flowchart TD
 
 | 层级 | 主要非本层输入 | 内部抽象 | 主要优化目标 | 输出 |
 | --- | --- | --- | --- | --- |
-| [1. 模型与推理算法](./model-and-inference-algorithm.md) | 任务语义、输入输出域、质量目标与模型/Checkpoint | 数学模型、状态转移与推理算法 | 任务质量/准确度与数学正确性 | 数学模型与算法契约 |
+| [1. 模型与推理算法](./model-and-inference-algorithm.md) | 任务语义、输入输出域、质量目标与模型/Checkpoint | 模型程序、逻辑状态与推理控制程序 | 任务质量/准确度与数学正确性 | 模型与推理过程的可执行语义定义 |
 | [2. 框架与模型表示](./framework-and-model-representation.md) | 第 1 层工作负载、Source Program 与 State | 带 Role、Effect 与 Validity Domain 的 Typed Graph/Package | Fidelity、Analyzability、Portability 与有效特化 | Callable Model Contract 与 Compiler-facing IR |
 | [3. 推理服务与请求调度](./inference-serving-and-request-scheduling.md) | Deployment/QoS Contract、Request Stream、Callable Model 与 Engine Capacity | Request/Sequence State、Queue、Cache Record、`StepPlan` | TTFT、TPOT、SLO Goodput、Fairness 与 Reuse | 计划执行的 Engine Work 与 Client Response |
 | [4. 模型执行引擎](./model-execution-engine.md) | `StepPlan`、Model Package 与 Compiled Artifact | Loaded `ModelInstance`、Binding、State Store、`ExecutionPlan` | Model-step Latency、Capacity、Backend Coverage 与 Parallel Execution | Result、Compile Request 与绑定后的下层工作 |
@@ -96,9 +133,31 @@ flowchart TD
 
 为让跨层交付清晰，这张表省略了本层参数；Dedicated Page 会分别定义它们。
 
+## 系统级输出契约 {#system-output-contract}
+
+软件栈可以从多个入口被使用，因此并不总是产生一种实体 Artifact。根据它充当模型工具链、编译器还是在线服务，对外可见的输出包括：
+
+- **模型可见结果：** 满足第 1 层语义契约的 Tensor、Token、结束状态与逻辑模型状态转移；
+- **部署可见结果：** 逐请求响应、流式传输与取消行为、用量/错误归属，以及服务遥测；
+- **可复用制品：** 带有效域与兼容域的模型表示包、Guarded Executable、Packed State 或 Cached Plan；
+- **目标平台可见效果：** 设备命令与内存更新，以及相应的完成和错误语义。
+
+尽管更低层会有意丢弃请求名称与数学意图，软件栈仍必须在这些输出间保持请求到结果的归属关系和模型语义。一个高层结果可以概括为：
+
+```text
+SoftwareStackOutcome {
+  semantic_result:  输出与模型状态转移
+  service_result:   响应归属、状态与可观察时序
+  reusable_state:   可选制品及其有效条件
+  target_effect:    已提交工作、更新后的 Buffer、完成/错误状态
+}
+```
+
+这份契约并不要求每个产品都暴露全部四项。Compiler 主要返回 `reusable_state`；在线 Serving Stack 最终必须返回 `semantic_result` 与 `service_result`。
+
 ## 一个 Decode Token 如何穿过软件栈 {#end-to-end-example}
 
-下面的紧凑 Trace 展示各层区别：
+下面的 Zoom Trace 用于导航：它展示同一项工作如何在子层级逐步增加细节，而不会把任何一个子层对象误当成整个软件栈的表示。
 
 ```text
 第 1 层工作负载：

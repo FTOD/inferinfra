@@ -1,6 +1,6 @@
 ---
 title: Software Stack
-description: An eight-layer map of the inputs, abstractions, optimizations, and output contracts in an AI inference software stack.
+description: A hierarchical map of the information contracts and logical roles in an AI inference software stack.
 tags:
   - software
   - inference-stack
@@ -16,7 +16,8 @@ A model is first designed or selected to satisfy a task's mathematical and
 quality requirements. Deployment is a separate step: it combines a represented
 model with a runtime request stream and service quality-of-service (QoS)
 objectives, then turns the resulting work into hardware execution. This guide
-uses eight logical layers to keep those concerns and their handoffs visible.
+first treats that complete software stack as one module, then uses eight logical
+layers to add detail without losing the system boundary.
 
 :::info[Logical roles, not product boxes]
 
@@ -52,7 +53,58 @@ Use an adjacent page as the canonical definition. For example, Layer 2 defines
 the callable model contract; Layer 3 lists only the callable fields needed for
 scheduling rather than redefining export semantics.
 
-## Handoffs are non-linear {#non-linear-handoffs}
+## System-level inputs {#system-inputs}
+
+At this page's scope, the software stack receives five information families.
+They enter at different times and must not be collapsed into one “model
+configuration” object:
+
+- **model and task contract:** input/output meaning, model parameters and
+  logical state, inference procedure, and acceptable quality or correctness;
+- **deployment contract:** workload distribution, service-level objectives
+  (SLOs), isolation, availability, and resource constraints;
+- **runtime work:** concrete requests, invocation values, cancellations, and
+  request-scoped algorithm choices;
+- **target contract:** available hardware, memory and communication topology,
+  supported numerical operations, and runtime/library compatibility;
+- **stack-local configuration:** representation, scheduling, compilation,
+  execution, library, runtime, and kernel policies at their respective owners.
+
+Training is outside this boundary. Physical device execution is below it.
+Model weights may cross the boundary as model-owned state, but they are not
+interchangeable with a compiler option, a serving policy, or request-time data.
+
+A deliberately abstract input snapshot is:
+
+```text
+SoftwareStackInput {
+  model_task:      required function, model state, inference procedure
+  deployment:      workload assumptions, SLOs, capacity constraints
+  runtime_work:    invocations and request-scoped state
+  target:          device, topology, and supported execution capabilities
+  local_policies:  configuration owned by the relevant logical roles
+}
+```
+
+Each child page expands only the family that crosses its own boundary.
+
+## Internal abstraction: a contract graph {#non-linear-handoffs}
+
+At system scope, the stack is represented as a **graph of logical roles and
+typed handoffs**, not as one universal IR or a strict pipeline. The high-level
+view retains four progressively refined kinds of information:
+
+| View | Information represented | Canonical detail |
+| --- | --- | --- |
+| Semantic workload | Required computation, model-owned state, input/output meaning, and allowed approximation | Layers 1–2 |
+| Deployment execution | Request identity and lifecycle, QoS, schedulable work, loaded model state, and result ownership | Layers 3–4 |
+| Executable program | Target-specialized operations, buffers, primitive plans, and concrete parallel programs | Layers 5, 7, and 8 |
+| Device work | Resources, command dependencies, submission, completion, and error visibility | Layer 6 |
+
+A role owns the decisions made in one of these views. An edge states which
+information another role may rely on. This is the root page's internal
+abstraction; `StepPlan`, command DAG, and tile schedule are child-level
+refinements rather than competing representations of the whole stack.
 
 ```mermaid
 flowchart TD
@@ -111,7 +163,7 @@ Layer 6.
 
 | Layer | Main non-local input | Internal abstraction | Main optimization target | Output |
 | --- | --- | --- | --- | --- |
-| [1. Model and inference algorithm](./model-and-inference-algorithm.md) | Task semantics, input/output domain, quality target, model/checkpoint | Mathematical model, state transition, and inference algorithm | Task quality/accuracy and mathematical correctness | Mathematical model-and-algorithm contract |
+| [1. Model and inference algorithm](./model-and-inference-algorithm.md) | Task semantics, input/output domain, quality target, model/checkpoint | Model program, logical state, and inference-controller program | Task quality/accuracy and mathematical correctness | Executable semantic definition of the model and inference procedure |
 | [2. Framework and model representation](./framework-and-model-representation.md) | Layer-1 workload, source program, state | Typed graph/package with roles, effects, and validity domain | Fidelity, analyzability, portability, and useful specialization | Callable model contract and compiler-facing IR |
 | [3. Inference serving and request scheduling](./inference-serving-and-request-scheduling.md) | Deployment/QoS contract, request stream, callable model, engine capacity | Request/sequence state, queues, cache records, `StepPlan` | TTFT, TPOT, SLO goodput, fairness, reuse | Scheduled engine work and client responses |
 | [4. Model execution engine](./model-execution-engine.md) | `StepPlan`, model package, compiled artifacts | Loaded `ModelInstance`, bindings, state store, `ExecutionPlan` | Model-step latency, capacity, backend coverage, parallel execution | Results, compile requests, and bound lower-level work |
@@ -123,9 +175,43 @@ Layer 6.
 The dedicated pages define layer-local parameters separately. This table omits
 them to keep the cross-layer handoffs visible.
 
+## System-level output contract {#system-output-contract}
+
+The stack has more than one entry point, so it does not always emit one material
+artifact. Depending on whether it is used as a model toolchain, compiler, or
+online service, externally visible outputs include:
+
+- **model-visible results:** tensors, tokens, finish status, and logical model
+  state transitions that satisfy the Layer-1 semantic contract;
+- **deployment-visible results:** per-request responses, streaming and
+  cancellation behavior, usage/error attribution, and service telemetry;
+- **reusable artifacts:** represented model packages, guarded executables,
+  packed state, or cached plans, each with a validity and compatibility domain;
+- **target-visible effects:** device commands and memory updates, together with
+  completion and error semantics.
+
+The stack must preserve request-to-result ownership and model semantics across
+these outputs even though lower levels intentionally discard request names and
+mathematical intent. A high-level outcome can therefore be summarized as:
+
+```text
+SoftwareStackOutcome {
+  semantic_result:  outputs and model-state transition
+  service_result:   response ownership, status, and observable timing
+  reusable_state:   optional artifacts plus validity conditions
+  target_effect:    submitted work, updated buffers, completion/error state
+}
+```
+
+This contract does not require every product to expose all four fields. A
+compiler primarily returns `reusable_state`; an online serving stack must
+eventually return `semantic_result` and `service_result`.
+
 ## One decode token across the stack {#end-to-end-example}
 
-A compact trace makes the distinctions concrete:
+The following zoom trace is navigational: it shows how the same work gains
+detail at child scopes without making any child object the representation of
+the whole stack.
 
 ```text
 Layer 1 workload:

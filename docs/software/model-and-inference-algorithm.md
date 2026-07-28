@@ -23,6 +23,33 @@ output domains, the function or probability distribution to compute, the model
 state and parameters, the inference procedure, and the quality or correctness
 criterion. It is the algorithmic layer above deployment software.
 
+Its output is not a device executable. It is a **runnable reference definition
+of model inference**: framework-level model code plus the weights, state,
+pre/postprocessing, inference-control code, and constraints needed to reproduce
+the intended behavior.
+
+A common PyTorch and Hugging Face Transformers realization looks like this:
+
+| Part of the definition | Typical representation | Information it defines |
+| --- | --- | --- |
+| Model computation | A [`torch.nn.Module`](https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html) whose `forward()` uses tensor operations and submodules | How inputs, weights, and prior state produce logits and updated state |
+| Model-owned data | Named parameters and persistent buffers in `state_dict()`, plus model configuration | Which tensors/constants belong to the model and what architecture interprets them |
+| Step interface and logical state | `forward(input_ids, past_key_values=..., use_cache=True)` returning a [`CausalLMOutputWithPast`](https://huggingface.co/docs/transformers/main_classes/output#transformers.CausalLMOutputWithPast) with `logits` and `past_key_values` | The meaning of one model evaluation and the state carried to the next evaluation |
+| Pre/postprocessing | A versioned tokenizer with `encode`/`decode` behavior | How text maps to token IDs and generated IDs map back to text |
+| Inference controller | Transformers [`GenerationMixin.generate()`](https://huggingface.co/docs/transformers/main_classes/text_generation) plus `GenerationConfig`, or equivalent author-written code | Sampling/search, stopping, cache use, and how repeated model evaluations become a generated sequence |
+
+No single API is mandatory. A JAX or TensorFlow program can express the same
+information with different functions and state containers. “Runnable reference
+definition” means that this collection can actually be invoked in its source
+framework and is complete enough to serve as the behavioral reference. It is
+not yet a portable graph, compiler IR, kernel, or hardware binary; constructing
+those representations begins at Layer 2 and below.
+
+The use of a framework API does not move the model semantics into Layer 2.
+The body and contract of `forward()` carry the Layer-1 definition. Layer 2
+begins when the framework treats that program as an object to capture, type,
+functionalize, serialize, or translate into another representation.
+
 Layer 1 does not describe kernels or device commands. It describes *what must be
 computed*. Lower layers may change how the work is represented and executed,
 but they must either preserve this contract or make an accuracy/quality trade-off
@@ -50,19 +77,30 @@ Request arrival rate, queueing, deadlines, TTFT/TPOT, throughput, availability,
 and fairness do **not** enter this layer. They exist only when the completed
 model is deployed as a service and belong to Layer 3.
 
-### Model-owned state and layer-local parameters {#layer-local-parameters}
+### Model-owned parameters and state {#model-owned-state}
 
-This layer also owns two distinct kinds of parameters:
+The selected or trained model contributes:
 
-- **model parameters and state:** trained weights, architecture constants,
-  recurrent state definitions, and the logical key-value (KV) cache;
-- **algorithm parameters:** sampling temperature, top-p threshold, beam width,
-  speculative-decoding policy, diffusion step schedule, or other choices that
-  control how model evaluations are composed.
+- trained model parameters such as weights;
+- architecture constants and tokenizer or vocabulary definitions;
+- persistent, recurrent, or request-scoped logical state definitions, such as
+  the key-value (KV) cache and its mathematical update rule.
 
-Model weights are mathematical operands, whereas algorithm parameters configure
-the mathematical inference procedure. Neither should be confused with later
-serving policy or compiler/runtime tuning knobs.
+These are mathematical operands or state of the represented workload. They are
+not knobs used to optimize how this layer interprets that workload.
+
+### Inference-algorithm definition and invocation parameters {#layer-local-parameters}
+
+The model or algorithm author defines how one or more model evaluations form the
+inference procedure: sampling or search, stopping, state initialization, and
+the order in which entry points are called. The author also defines the schema,
+meaning, valid range, and defaults of algorithm parameters.
+
+Some values, such as a fixed diffusion schedule, may belong to the algorithm
+definition. Others, such as temperature, top-p, beam width, or maximum output
+length, may be supplied for each invocation. Their mathematical meaning belongs
+to Layer 1 even when Layer 3 transports their concrete values inside a request.
+They should not be confused with queue policy or compiler/runtime tuning knobs.
 
 ### Concrete input example {#input-example}
 
@@ -86,52 +124,155 @@ model-owned definition and state:
   architecture = causal decoder with grouped-query attention
   initial_state = empty logical KV cache
 
-algorithm parameters:
-  decoding = autoregressive sampling with mathematically specified rule R
-  stopping = EOS or mathematical maximum generation length
+algorithm definition:
+  decoding = autoregressive sampling with specified rule R
+  stopping = EOS or max_new_tokens
+
+invocation parameters:
+  temperature: float in (0, +inf)
+  top_p: float in (0, 1]
+  max_new_tokens: integer in [0, generation_limit]
 ```
 
 The evaluation corpus is evidence for model quality, not a production request
-stream. The checkpoint is model state and rule `R` is part of the inference
-algorithm. A queue deadline, compiler fusion flag, or CUDA stream count is not a
-Layer-1 input.
+stream. The checkpoint is model state; rule `R` and the meanings of
+`temperature`, `top_p`, and `max_new_tokens` are part of the inference
+algorithm. Their concrete invocation-time values may arrive later in a request.
+A queue deadline, compiler fusion flag, or CUDA stream count is not a Layer-1
+input.
 
 ## Internal abstraction {#internal-abstraction}
 
-Layer 1 converts these inputs into a **model-plus-inference-algorithm workload**.
-A useful abstract representation contains:
+Layer 1 converts these inputs into a **model program plus an inference-controller
+program**. This is the representation on which a model author reasons:
 
 | Entity | Information retained |
 | --- | --- |
-| Entry point | Logical operation such as `encode`, `prefill`, `decode`, `sample`, or `denoise_step` |
-| Value | Mathematical meaning, shape family, numerical domain, and whether it is an input, intermediate, or parameter |
-| State | Initial value, state-transition rule, and visibility across algorithm steps |
-| Dependency | Data/control order such as prefill before decode or draft verification before acceptance |
-| Semantic constraint | Output distribution, accuracy tolerance, stopping behavior, determinism, or allowed approximation |
-| Computational motif | Dense projection, attention, expert routing, convolution, recurrence, or another mathematical subcomputation |
+| Pre/postprocessing program | How external inputs become model values and how model values become user-visible results |
+| Model computation | Architecture operations such as embedding, attention, expert routing, recurrence, and output projection |
+| Named entry point | Callable unit such as `prefill`, `decode`, `encode`, `sample`, or `denoise_step`, with argument and result meaning |
+| Model parameters | Named weights/constants, their mathematical roles, shapes, and numerical domains |
+| Logical state | Initial value, ownership, state-transition rule, and visibility across calls |
+| Inference controller | The loop or state machine that calls model entry points, sampling/search, and stopping logic |
+| Semantic constraint | Valid input domain, output distribution, determinism, quality tolerance, and allowed approximation |
 
-This is not necessarily a serialized IR. It may be distributed across a paper,
-model code, checkpoint metadata, tokenizer files, and generation configuration.
-The purpose of the abstraction is to state the workload before a framework
-chooses how to encode it.
+### What the model author must define {#author-definition}
+
+For a decoder language model, a minimally complete definition answers all of
+the following:
+
+1. How are text and tokens converted in both directions?
+2. What computation maps token IDs, positions, weights, and prior state to
+   logits and updated state?
+3. What is the logical structure and initial value of the state?
+4. Which callable entry points exist, and what does each argument and result
+   mean?
+5. How are logits converted into the next token?
+6. What loop calls `prefill`, `sample`, and `decode`, and exactly when does it
+   stop?
+7. Which values may vary per invocation, and what domains and semantics do they
+   have?
+8. Which output behavior is exact, stochastic, approximate, or subject to a
+   quality criterion?
+
+The answer may be spread across source files, a checkpoint, tokenizer data, and
+configuration, but missing information cannot be recovered merely by naming the
+architecture “Transformer.”
 
 ### Concrete abstraction example {#abstraction-example}
 
-The chat input above becomes the following simplified state machine:
+The following framework-neutral pseudocode is a small but complete Layer-1
+program. Helper functions such as `decoder_block` still need mathematical
+definitions in the model source; they are not delegated to a serving scheduler
+or kernel library.
 
-```text
-prefill(input_ids[1,S], weights, empty_state)
-  -> logits[1,V], kv_state[layers, positions=0..S-1]
+```python
+record GenerationConfig:
+    temperature: float       # valid domain: > 0
+    top_p: float             # valid domain: 0 < top_p <= 1
+    max_new_tokens: int      # valid domain: 0..generation_limit
 
-repeat according to stopping rule:
-  token = sample(logits, rule=R, rng_state)
-  decode(token[1,1], position, weights, kv_state)
-    -> logits_next[1,V], kv_state_next
+record LayerKV:
+    keys: Tensor
+    values: Tensor
+
+record KVState:
+    length: int
+    per_layer: list[LayerKV]
+
+record StepResult:
+    logits: Tensor["V"]
+    state: KVState
+
+record GenerateResult:
+    token_ids: list[int]
+    text: str
+    finish_reason: "eos" | "length"
+
+def model_step(token_ids, positions, state, weights) -> StepResult:
+    x = token_embedding(token_ids, weights.embedding)
+    next_state = []
+    for layer, old_kv in zip(weights.layers, state.per_layer):
+        x, new_kv = decoder_block(
+            x=x,
+            positions=positions,
+            prior_kv=old_kv,
+            weights=layer,
+            causal=True,
+        )
+        next_state.append(new_kv)
+    logits = output_projection(final_norm(x), weights.output)
+    return StepResult(
+        last_position(logits),
+        KVState(state.length + len(token_ids), next_state),
+    )
+
+def prefill(input_ids, weights) -> StepResult:
+    require(1 <= len(input_ids) <= context_limit)
+    return model_step(
+        token_ids=input_ids,
+        positions=range(0, len(input_ids)),
+        state=empty_kv_state(),
+        weights=weights,
+    )
+
+def decode(token_id, state, weights) -> StepResult:
+    require(state.length < context_limit)
+    return model_step(
+        token_ids=[token_id],
+        positions=[state.length],
+        state=state,
+        weights=weights,
+    )
+
+def generate(text, config, rng, tokenizer, weights) -> GenerateResult:
+    prompt_ids = tokenizer.encode(text)
+    step = prefill(prompt_ids, weights)
+    generated = []
+
+    for _ in range(config.max_new_tokens):
+        token_id, rng = sample(
+            step.logits,
+            temperature=config.temperature,
+            top_p=config.top_p,
+            rng=rng,
+        )
+        if token_id == tokenizer.eos_token_id:
+            return GenerateResult(generated, tokenizer.decode(generated), "eos")
+        generated.append(token_id)
+        step = decode(token_id, step.state, weights)
+
+    return GenerateResult(generated, tokenizer.decode(generated), "length")
 ```
 
-This abstraction makes the serial decode dependency and logical state transition
-explicit without introducing requests, queues, a physical cache layout, a
-kernel, or a device. Those concepts belong to deployment and lower layers.
+This program defines two different outputs. `model_step` returns logits and a
+new logical KV state. `generate` returns the algorithm's user-visible token
+sequence, text, and finish reason. It also makes the serial decode dependency
+explicit: the next call consumes the prior call's state and sampled token.
+
+It deliberately does not choose a physical KV layout, batch requests, assign a
+device, select a kernel, or define a queue deadline. Those decisions belong to
+lower or deployment layers.
 
 ## Optimizations and decisions {#optimization-targets}
 
@@ -160,21 +301,42 @@ Layer-1 optimization objectives.
 
 ## Output contract {#downward-contract}
 
-Layer 1 hands Layer 2 a workload that can be represented. At minimum it must
-identify:
+Two outputs must be distinguished:
 
-- named computations and their input/output semantics;
-- model parameters, constants, and logical recurrent or sequence state;
-- tensor ranks, relevant shape families, dtypes, and numerical intent;
-- control and state-update dependencies among inference steps;
-- preprocessing and postprocessing that are part of the model contract;
-- allowed approximations and required output semantics.
+- **runtime output of the defined algorithm:** for the example, a
+  `GenerateResult` containing generated tokens, decoded text, and a finish
+  reason; internally, each model step also returns logits and updated logical
+  state;
+- **Layer-1 handoff to Layer 2:** the complete semantic definition that another
+  representation system must make callable and inspectable.
 
-For the example, the handoff is not just “a Transformer.” It includes a
-tokenizer revision, checkpoint and architecture, `prefill`/`decode` behavior,
-logical KV state, sampling/stopping rules, and the supported sequence domain.
+The Layer-1 handoff is conceptually the following record:
+
+```text
+ModelAlgorithmDefinition {
+  preprocessing: tokenizer.encode and its vocabulary/revision
+  model_program: model_step, prefill, decode, and decoder_block definitions
+  parameters: checkpoint W with named weight roles and shapes
+  state: KVState schema, initialization, ownership, and update semantics
+  controller: generate and sample definitions
+  invocation_schema: GenerationConfig with domains and defaults
+  result_schema: StepResult and GenerateResult with semantic meaning
+  validity_domain: context and generation limits, accepted dtypes/shapes
+  semantic_constraints: causal attention, sampling distribution,
+                        stopping behavior, allowed approximations
+  reference_evidence: quality criteria and behavior/correctness tests
+}
+```
+
+This record need not exist as one serialized file. It may be implemented by
+model source, checkpoint files, tokenizer/configuration data, and tests. The
+requirement is that the combined handoff defines the behavior; “a Transformer
+with checkpoint W” is not enough if the state transition, sampling, or stopping
+procedure remains implicit.
+
 [Layer 2](./framework-and-model-representation.md#layer-input-contract) explains
-how these facts become explicit source, state, signatures, constraints, and IR.
+how this definition becomes explicit source, packaged state, callable
+signatures, constraints, and IR.
 
 This output deliberately excludes request arrival distributions, queue policy,
 deadlines, TTFT/TPOT targets, and availability objectives. Those enter
@@ -221,5 +383,9 @@ in [Cross-Layer Analyses](../analyses/index.md).
 - Dosovitskiy et al., [*An Image is Worth 16x16 Words*](https://arxiv.org/abs/2010.11929), ICLR 2021.
 - Fedus, Zoph, and Shazeer, [*Switch Transformers*](https://jmlr.org/papers/v23/21-0998.html), JMLR 2022.
 - Leviathan, Kalman, and Matias, [*Fast Inference from Transformers via Speculative Decoding*](https://proceedings.mlr.press/v202/leviathan23a.html), ICML 2023.
+- [PyTorch `torch.nn.Module` API](https://docs.pytorch.org/docs/stable/generated/torch.nn.Module.html).
+- [Hugging Face Transformers model outputs](https://huggingface.co/docs/transformers/main_classes/output).
+- [Hugging Face Transformers text-generation API](https://huggingface.co/docs/transformers/main_classes/text_generation).
 
-Sources and links checked on 2026-07-21.
+Architecture sources and links checked on 2026-07-21. Framework API links added
+and checked on 2026-07-28.
