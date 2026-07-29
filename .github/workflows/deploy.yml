@@ -28,15 +28,19 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: docsite/package-lock.json
 
       - name: Install dependencies
         run: npm ci
+        working-directory: docsite
 
       - name: Type-check
         run: npm run typecheck
+        working-directory: docsite
 
       - name: Build all locales
         run: npm run build
+        working-directory: docsite
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
@@ -44,7 +48,7 @@ jobs:
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: build
+          path: docsite/build
 
   deploy:
     environment:
