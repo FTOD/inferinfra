@@ -108,13 +108,52 @@ three things understandable at the scope of that page:
 3. **Outputs:** what information or observable effects leave the scope, who
    consumes them, and which semantics those consumers may rely on.
 
+Write these as answers to a reader's questions, not as three taxonomies. The
+opening explanation should make it possible to say, in plain language, “this
+module receives X, uses Y to do Z, and returns W.” The page may combine or
+rename sections when separate sections would repeat the same information.
+
 This is an information contract, not a demand that every page expose an
 implementation data structure. At a section root, the internal representation
 may be a small set of logical roles and the contracts between them. Inputs may
 be workload, deployment, and target descriptions; outputs may be externally
 observable results, artifacts, state transitions, or effects. At a leaf page,
-the same questions may be answered with typed records, tensor shapes, IR,
-buffer layouts, command DAGs, or kernel schedules.
+the same questions may be answered with framework objects, callable
+signatures, files, typed records, tensor shapes, IR, buffer layouts, command
+DAGs, or kernel schedules.
+
+Ground an abstract contract in a familiar concrete representation as soon as
+the abstraction first becomes important. If a page says that its output is a
+“semantic definition,” “execution plan,” “runtime state,” or similarly abstract
+object, immediately state what that usually looks like in practice: for
+example, Python model code plus weights, an MLIR module, a request record, a
+command buffer, or a returned tensor. Name a representative framework, library,
+class, function, file, or data structure when one exists. Also explain whether
+alternatives such as PyTorch, JAX, and TensorFlow are peers, successive layers,
+or tools with different roles.
+
+Prefer one small running example over several disconnected abstract examples.
+Start with a concrete input a reader can recognize, show the real or
+representative interface that consumes it, and continue through internal state
+and output. Use a widely understood framework or API when it makes the contract
+clearer. Use framework-neutral pseudocode when no single implementation is
+representative or when a real API would hide the important information. Mark
+illustrative outputs as examples rather than guaranteed model or system
+behavior.
+
+Separate forms of information only when the distinction changes ownership,
+lifetime, validity, or behavior:
+
+- a task definition normally specifies its input and output together; do not
+  restate “output semantics” as a separate category unless it adds information;
+- a type, shape, and valid-value constraint define what may be supplied, while
+  a runtime value is one particular invocation and an evaluation dataset is
+  evidence about quality;
+- trained weights, request-scoped cache, intermediate tensors, and tuning
+  configuration may all be operands, but their different lifetimes and owners
+  must be explicit;
+- every category or field introduced in a table should be used later in the
+  explanation, example, decision process, or output contract.
 
 Keep the abstraction level consistent within a page:
 
@@ -129,7 +168,10 @@ Keep the abstraction level consistent within a page:
   progressively and state which information is introduced, preserved, or
   hidden at each boundary;
 - keep data, control, configuration, and persistent state distinct whenever
-  merging them would obscure ownership or lifetime.
+  merging them would obscure ownership or lifetime;
+- explain the positive contract first. State an adjacent layer's responsibility
+  once where it clarifies a handoff or an easy ambiguity, rather than repeatedly
+  listing what the current layer does not contain.
 
 A parent overview is incomplete if it only lists child pages. A child page is
 incomplete if it only lists techniques. Both must explain what information
@@ -194,32 +236,39 @@ Do not turn a software page into a full user manual. Prefer links to upstream in
 A page that explains one logical layer of the inference software stack must be
 organized around the layer's contract, internal abstraction, transformations,
 and handoff. It applies the site-wide hierarchical exposition rule at one
-specific layer boundary. Use the following order so that a reader sees the
-represented objects before reading a list of optimizations:
+specific layer boundary. Use the following reading order, while combining
+sections that would otherwise repeat one another:
 
-1. **Inputs.** Separate inputs by provenance:
+1. **Inputs.** Identify inputs by provenance and lifetime where doing so
+   clarifies the contract:
    - **upstream or external inputs** are artifacts, values, requests, or
      constraints produced outside this layer;
    - **layer-local parameters** are policies, budgets, target descriptions,
      tuning knobs, and configuration supplied specifically to control this
-     layer.
+     layer;
+   - distinguish fixed artifacts, per-invocation values, and evolving state
+     when they participate in the same call.
 2. **Internal abstraction.** Explain how the layer converts its incoming
    objects into the representation on which it reasons. Describe the entities,
    relations, invariants, ownership, state, and constraints retained by that
    representation.
-3. **Optimizations and decisions.** Only after the abstraction is concrete,
-   explain which transformations or searches operate on it, what objective they
-   optimize, and which invariants constrain them.
+3. **Optimizations and decisions.** When they are relevant, explain which
+   transformations or searches operate on the now-concrete representation,
+   what objective they optimize, and which invariants constrain them. Keep this
+   brief when optimization is not the page's focus.
 4. **Outputs.** State what is handed to each actual consumer and the minimum
-   semantics that consumer may rely on. If the optimized internal
-   representation is itself the output, say so briefly instead of inventing a
-   separate materialization stage.
+   behavior that consumer may rely on. Show its typical material form—a
+   callable program, files, records, tensors, graph, schedule, commands, or
+   observable effect—and give one example value or invocation. If the internal
+   representation is itself the output, say so instead of inventing a separate
+   materialization stage.
 
-Immediately follow the first explanation of an input contract and of an
-internal abstraction with a small concrete example. Prefer typed pseudo-records,
-tensor shapes, compact pseudo-IR, or a short scheduling/command trace over a
-product-specific tutorial. Continue the same example through optimization and
-output where that makes the transformation easier to follow.
+Introduce the running example early enough that the reader does not need to
+decode a long abstract inventory first. Prefer the smallest real or
+representative interface that exposes the layer's contract: a framework
+function, typed call, tensor shape, compact pseudo-IR, request, or
+scheduling/command trace. This is not a request for an installation tutorial.
+Continue the same example through internal state, decisions, and output.
 
 Do not use *parameter* ambiguously. Distinguish at least:
 
@@ -237,14 +286,15 @@ producer. Show data, control, and configuration paths separately when combining
 them would obscure the contract.
 
 Keep **model/task requirements** separate from **deployment/service
-requirements**. The model-and-algorithm layer is mathematical: it defines the
-task, input/output domain, model state and parameters, inference procedure, and
-quality/accuracy or correctness criteria. Request arrival processes, queueing,
-deadlines, TTFT/TPOT, throughput or goodput, availability, fairness, and other
-QoS objectives are not model semantics. They enter the serving layer through a
-separate deployment contract after a callable model exists. A model's operation
-count, state growth, and dependency structure may be reported as consequences
-for lower layers, but do not merge those consequences with service QoS.
+requirements**. The model-and-algorithm layer defines the task, its callable
+reference program, model parameters and temporary logical state, inference
+procedure, valid data contract, and quality or correctness criteria. The
+serving layer owns request arrival, queueing, deadlines, TTFT/TPOT, throughput
+or goodput, availability, fairness, and other QoS objectives. Explain this
+boundary where the two contracts meet; do not repeat the full exclusion list
+throughout either page. A model's operation count, state growth, and dependency
+structure may be reported as consequences for lower layers without turning
+them into service requirements.
 
 Keep ownership decisions at their canonical layer. When an input or output
 semantic is already defined on an adjacent page, summarize only the fields
@@ -252,7 +302,7 @@ needed at the current boundary and link to the canonical section. Do not repeat
 the adjacent page's implementation discussion or optimization list.
 
 For a software-stack layer page, prefer this section skeleton, adapting names
-only when a layer genuinely requires it:
+and combining adjacent sections whenever that produces a clearer narrative:
 
 ```markdown
 ## Summary
@@ -264,11 +314,14 @@ only when a layer genuinely requires it:
 ### Concrete abstraction example
 ## Optimizations and decisions
 ## Output contract
-## Common failure modes
 ## Evaluation questions
 ## Related layers
 ## Sources
 ```
+
+`Optimizations and decisions`, `Common failure modes`, and `Evaluation
+questions` are optional when they do not help explain or assess the layer.
+Never add a section merely to satisfy the skeleton.
 
 The stack overview applies the same contract at a higher scope. It should:
 
