@@ -164,7 +164,7 @@ Layer 6.
 | Layer | Main non-local input | Internal abstraction | Main optimization target | Output |
 | --- | --- | --- | --- | --- |
 | [1. Model and inference algorithm](./model-and-inference-algorithm.md) | Task semantics, input/output domain, quality target, model/checkpoint | Model program, logical state, and inference-controller program | Task quality/accuracy and mathematical correctness | Executable semantic definition of the model and inference procedure |
-| [2. Framework and model representation](./framework-and-model-representation.md) | Layer-1 workload, source program, state | Typed graph/package with roles, effects, and validity domain | Fidelity, analyzability, portability, and useful specialization | Callable model contract and compiler-facing IR |
+| [2. Model capture and explicit representation](./framework-and-model-representation.md) | Layer-1 source program and state, selected entry point | Typed graph/package with roles, effects, and validity domain | Fidelity, analyzability, portability, and useful specialization | Explicit callable model contract and compiler-facing IR |
 | [3. Inference serving and request scheduling](./inference-serving-and-request-scheduling.md) | Deployment/QoS contract, request stream, callable model, engine capacity | Request/sequence state, queues, cache records, `StepPlan` | TTFT, TPOT, SLO goodput, fairness, reuse | Scheduled engine work and client responses |
 | [4. Model execution engine](./model-execution-engine.md) | `StepPlan`, model package, compiled artifacts | Loaded `ModelInstance`, bindings, state store, `ExecutionPlan` | Model-step latency, capacity, backend coverage, parallel execution | Results, compile requests, and bound lower-level work |
 | [5. Graph/tensor compilation](./graph-tensor-compilation-and-optimization.md) | Compiler-facing IR and target capabilities | Multi-level graph, tensor/loop, buffer, and command IR | Fusion, layout, precision, memory, specialization, code generation | Guarded executable artifact and ABI |
@@ -255,7 +255,7 @@ Layer-1-acceptable result.
 
 | System or term | Why it spans roles |
 | --- | --- |
-| PyTorch | Framework/model representation in Layer 2; graph capture and `torch.compile` reach Layer 5; dispatch reaches libraries and kernels |
+| PyTorch | Model authoring and eager semantics in Layer 1; export/capture artifacts in Layer 2; `torch.compile` reaches Layer 5; dispatch reaches libraries and kernels |
 | vLLM and SGLang | Combine Layer-3 scheduling/cache policy, Layer-4 execution, distributed work, and custom Layer-8 kernels |
 | NVIDIA Triton Inference Server | Provides request scheduling and delegates model execution to backends |
 | ONNX Runtime and OpenVINO Runtime | Expose model sessions, apply graph optimization, and connect to device/library backends |

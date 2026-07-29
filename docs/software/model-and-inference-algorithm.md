@@ -386,7 +386,7 @@ under [Cross-Layer Analyses](../analyses/index.md).
 
 ## Related layers {#related-layers}
 
-- Next: [Framework and Model Representation](./framework-and-model-representation.md)
+- Next: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
 - Overview: [Software Stack](./index.md)
 
 ## Sources {#sources}

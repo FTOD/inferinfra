@@ -172,7 +172,7 @@ ONNX Runtime 的 Execution Provider 是 Graph Partition/Provider Assignment 的�
 ## 相关层级 {#related-layers}
 
 - 工作 Producer：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
-- 模型制品：[框架与模型表示](./framework-and-model-representation.md)
+- 模型制品：[模型捕获与显式表示](./framework-and-model-representation.md)
 - Compiler：[图/张量编译与优化](./graph-tensor-compilation-and-optimization.md)
 - 命令提交：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - 总览：[软件栈](./index.md)

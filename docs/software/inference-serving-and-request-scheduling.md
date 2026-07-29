@@ -227,7 +227,7 @@ for that separate abstraction.
 
 ## Related layers {#related-layers}
 
-- Model contract: [Framework and Model Representation](./framework-and-model-representation.md)
+- Model contract: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
 - Consumer: [Model Execution Engine](./model-execution-engine.md)
 - Device scheduling distinction: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Overview: [Software Stack](./index.md)

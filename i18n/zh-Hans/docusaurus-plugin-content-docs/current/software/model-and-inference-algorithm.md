@@ -359,7 +359,7 @@ Python Object、Tensor、Callable Signature 和约束，再把它们表示为可
 
 ## 相关层级 {#related-layers}
 
-- 下一层：[框架与模型表示](./framework-and-model-representation.md)
+- 下一层：[模型捕获与显式表示](./framework-and-model-representation.md)
 - 总览：[软件栈](./index.md)
 
 ## 资料来源 {#sources}

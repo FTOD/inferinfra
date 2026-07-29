@@ -180,7 +180,7 @@ Engine 需要请求身份与状态绑定，不需要 Scheduler 的完整 Queue �
 
 ## 相关层级 {#related-layers}
 
-- 模型契约：[框架与模型表示](./framework-and-model-representation.md)
+- 模型契约：[模型捕获与显式表示](./framework-and-model-representation.md)
 - Consumer：[模型执行引擎](./model-execution-engine.md)
 - Device Scheduling 区别：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - 总览：[软件栈](./index.md)

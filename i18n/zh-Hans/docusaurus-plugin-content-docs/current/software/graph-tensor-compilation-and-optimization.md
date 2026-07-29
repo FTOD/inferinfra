@@ -171,7 +171,7 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 
 ## 相关层级 {#related-layers}
 
-- 语义 IR Producer：[框架与模型表示](./framework-and-model-representation.md)
+- 语义 IR Producer：[模型捕获与显式表示](./framework-and-model-representation.md)
 - Compile Requester/Consumer：[模型执行引擎](./model-execution-engine.md)
 - Command Consumer：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - Primitive Provider：[Operator 与集合通信库](./operator-and-collective-libraries.md)

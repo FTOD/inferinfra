@@ -205,7 +205,7 @@ runtime and execution context participate in Layers 4 and 6.
 
 ## Related layers {#related-layers}
 
-- Semantic IR producer: [Framework and Model Representation](./framework-and-model-representation.md)
+- Semantic IR producer: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
 - Compile requester/consumer: [Model Execution Engine](./model-execution-engine.md)
 - Command consumer: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Primitive provider: [Operator and Collective Libraries](./operator-and-collective-libraries.md)

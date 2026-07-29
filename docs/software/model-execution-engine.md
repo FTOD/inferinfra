@@ -207,7 +207,7 @@ each package more than one role.
 ## Related layers {#related-layers}
 
 - Work producer: [Inference Serving and Request Scheduling](./inference-serving-and-request-scheduling.md)
-- Model artifact: [Framework and Model Representation](./framework-and-model-representation.md)
+- Model artifact: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
 - Compiler: [Graph/Tensor Compilation and Optimization](./graph-tensor-compilation-and-optimization.md)
 - Command submission: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Overview: [Software Stack](./index.md)

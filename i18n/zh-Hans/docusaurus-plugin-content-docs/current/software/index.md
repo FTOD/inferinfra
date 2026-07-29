@@ -83,7 +83,7 @@ flowchart TD
   deploy["部署工作负载与 QoS 目标"]
   requests["运行时请求流"]
   l1["1. 模型与推理算法"]
-  l2["2. 框架与模型表示"]
+  l2["2. 模型捕获与显式表示"]
   l3["3. 服务与请求调度"]
   l4["4. 模型执行引擎"]
   l5["5. 图/张量编译"]
@@ -123,7 +123,7 @@ flowchart TD
 | 层级 | 主要非本层输入 | 内部抽象 | 主要优化目标 | 输出 |
 | --- | --- | --- | --- | --- |
 | [1. 模型与推理算法](./model-and-inference-algorithm.md) | 任务语义、输入输出域、质量目标与模型/Checkpoint | 模型程序、逻辑状态与推理控制程序 | 任务质量/准确度与数学正确性 | 模型与推理过程的可执行语义定义 |
-| [2. 框架与模型表示](./framework-and-model-representation.md) | 第 1 层工作负载、Source Program 与 State | 带 Role、Effect 与 Validity Domain 的 Typed Graph/Package | Fidelity、Analyzability、Portability 与有效特化 | Callable Model Contract 与 Compiler-facing IR |
+| [2. 模型捕获与显式表示](./framework-and-model-representation.md) | 第 1 层源程序与 State、选定的 Entry Point | 带 Role、Effect 与 Validity Domain 的 Typed Graph/Package | Fidelity、Analyzability、Portability 与有效特化 | 显式 Callable Model Contract 与 Compiler-facing IR |
 | [3. 推理服务与请求调度](./inference-serving-and-request-scheduling.md) | Deployment/QoS Contract、Request Stream、Callable Model 与 Engine Capacity | Request/Sequence State、Queue、Cache Record、`StepPlan` | TTFT、TPOT、SLO Goodput、Fairness 与 Reuse | 计划执行的 Engine Work 与 Client Response |
 | [4. 模型执行引擎](./model-execution-engine.md) | `StepPlan`、Model Package 与 Compiled Artifact | Loaded `ModelInstance`、Binding、State Store、`ExecutionPlan` | Model-step Latency、Capacity、Backend Coverage 与 Parallel Execution | Result、Compile Request 与绑定后的下层工作 |
 | [5. 图/张量编译](./graph-tensor-compilation-and-optimization.md) | Compiler-facing IR 与 Target Capability | 多级 Graph、Tensor/Loop、Buffer 与 Command IR | Fusion、Layout、Precision、Memory、Specialization 与 Codegen | 带 Guard 的 Executable Artifact 与 ABI |
@@ -197,7 +197,7 @@ SoftwareStackOutcome {
 
 | 系统或术语 | 为什么横跨多层 |
 | --- | --- |
-| PyTorch | 第 2 层的 Framework/Model Representation；Graph Capture 与 `torch.compile` 进入第 5 层；Dispatch 触达 Library/Kernel |
+| PyTorch | 第 1 层的模型编写与 Eager Semantics；第 2 层的 Export/Capture Artifact；`torch.compile` 进入第 5 层；Dispatch 触达 Library/Kernel |
 | vLLM 与 SGLang | 组合第 3 层 Scheduling/Cache Policy、第 4 层 Execution、Distributed Work 与第 8 层 Custom Kernel |
 | NVIDIA Triton Inference Server | 提供请求调度，并把模型执行委托给 Backend |
 | ONNX Runtime 与 OpenVINO Runtime | 暴露 Model Session、应用 Graph Optimization，并连接 Device/Library Backend |

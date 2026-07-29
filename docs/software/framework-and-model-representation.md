@@ -1,11 +1,11 @@
 ---
-title: "Layer 2: Framework and Model Representation"
-description: How model programs, state, signatures, and capture policy become an explicit model contract and compiler-facing IR.
+title: "Layer 2: Model Capture and Explicit Representation"
+description: How a selected part of a framework model program becomes an explicit, bounded artifact for deployment and compilation.
 tags:
   - software
   - inference-stack
   - model-representation
-last_reviewed: 2026-07-21
+last_reviewed: 2026-07-29
 status: active
 kind: software
 software_categories:
@@ -14,25 +14,55 @@ sidebar_position: 3
 slug: /software/framework-and-model-representation/
 ---
 
-# Layer 2: Framework and Model Representation {#layer-2-framework-and-model-representation}
+# Layer 2: Model Capture and Explicit Representation {#layer-2-framework-and-model-representation}
 
 ## Summary {#summary}
 
-This layer turns a model expressed in a semantically rich programming
-environment into an explicit contract that deployment software can call,
-inspect, transform, and validate. It makes concepts such as a Python method,
-module parameter, symbolic dimension, mutation, and custom operation explicit—or
-deliberately leaves them outside the representation.
+Layer 1 has already used PyTorch, JAX, TensorFlow, or another programming
+environment to define the model and inference algorithm. Layer 2 does not
+define a second algorithm. It **selects deployable entry points from that source
+program and captures the representable computation, state roles, signatures,
+and valid input domain as an explicit artifact** that another tool can inspect
+without rediscovering them from arbitrary source-language execution.
 
-PyTorch, TensorFlow, and JAX are programming frameworks. ONNX and StableHLO are
-model/program intermediate representations (IRs). A TensorFlow SavedModel or a
-PyTorch `ExportedProgram` is a packaged artifact containing more than a bare
-operator graph. These categories interact, but are not interchangeable.
+For example, Layer 1 may provide both
+`TextGenerator.generate(prompt, max_new_tokens)` and
+`model.decode(token, position, kv_cache)`. Layer 2 may export only `decode`.
+The resulting artifact can state that weights are packaged model parameters,
+the KV cache is caller-owned request state, batch size is between 1 and 8, and
+the output is logits plus an updated cache. The tokenizer and Python sampling
+loop remain outside that artifact. Layer 2 therefore does not change what
+`decode` is supposed to compute; it makes the chosen boundary and its
+assumptions explicit.
+
+The same framework can participate in both layers:
+
+| Framework object or action | Logical role |
+| --- | --- |
+| Writing `torch.nn.Module.forward()` or a generation loop | Layer 1 defines model and algorithm semantics |
+| Calling `torch.export.export()` and obtaining an `ExportedProgram` | Layer 2 captures an explicit, bounded representation |
+| Compiling that representation for a target device | Primarily Layer 5 |
+
+These are logical roles, not mandatory product boundaries. An engine may call
+the Layer-1 PyTorch program directly, or `torch.compile` may perform capture
+internally without leaving a user-visible file. A distinct Layer-2 artifact
+becomes especially useful for ahead-of-time compilation, cross-tool exchange,
+independent validation, and deployment without the original Python object
+model.
+
+[ONNX](https://onnx.ai/onnx/repo-docs/Overview.html) is a classic Layer-2
+representation: it defines a portable computation graph, standard data types,
+operator sets, initializers, and serialization. [StableHLO](https://openxla.org/stablehlo)
+also serves as a Layer-2 handoff because it is a portability layer between ML
+frameworks and ML compilers. The boundary is determined by the action, not just
+the format name: exporting a StableHLO module is Layer 2, while fusing,
+bufferizing, lowering, or generating code from it is Layer 5.
 
 The central question is:
 
-> For which inputs and state does this artifact mean the same thing as the
-> source program, and which facts are explicit enough for a consumer to rely on?
+> Which part of the Layer-1 program is represented by this artifact, for which
+> inputs and state is it equivalent to the source program, and which facts may
+> a consumer rely on?
 
 ## Inputs {#layer-input-contract}
 
@@ -40,9 +70,9 @@ The word *input* has three easily confused meanings here:
 
 | Meaning | Example |
 | --- | --- |
-| Input **to Layer 2** | Source program, model state, Layer-1 workload contract, and export configuration |
-| Capture input/specification | An example `f16[4,128]` tensor plus a declaration that its first dimension is dynamic |
-| Runtime model input | The actual tensor passed to an exported entry point during inference |
+| Input **to Layer 2** | Layer-1 source program and state, selected entry point, and export configuration |
+| Capture input/specification | Example decode tensors plus declarations for dynamic batch and cache length |
+| Runtime model input | The actual token, position, and KV cache passed to the exported `decode` entry point |
 
 A model weight is a mathematical operand and an input to capture, but normally
 is not supplied by the application on every runtime invocation.
@@ -73,27 +103,59 @@ model weights, one-call runtime data, and later compiler optimization flags.
 ### Concrete input example {#input-example}
 
 ```text
-source program:
-  forward(x) = relu(linear(x, weight, bias))
+Layer-1 source objects:
+  model.forward(input_ids, positions, kv_cache)
+      -> (logits, kv_cache_next)
+  generator.generate(prompt, max_new_tokens)
+      -> generated_text
 
-model-owned state:
-  weight: f16[256,128]
-  bias:   f16[256]
+selected entry point:
+  decode = model.forward for one-token input
+
+left outside this artifact:
+  tokenizer
+  Python sampling and stopping loop
+
+packaged model state:
+  weights: embedding, attention, MLP, and output-projection parameters
 
 capture input/specification:
-  example x: f16[4,128]
-  dynamic dimension B = x.shape[0], 1 <= B <= 32
+  example token_ids: i64[2,1]
+  example positions: i64[2]
+  example kv_cache:  f16[2,L,2,H,128,D]
+  dynamic batch B: 1 <= B <= 8
+  dynamic cache length T: 1 <= T < context_limit
 
 layer-local parameters:
-  export entrypoint=forward
-  decompose linear=true
-  target operator set=portable-set-vN
+  target operator set=ATen, ONNX, or StableHLO
+  decomposition policy=selected table
   strict=true
 ```
 
-The sample value `x[4,128]` is evidence used during capture; the exported
-runtime signature promises `x[B,128]` only because the separate dynamic-shape
-policy defines `B`.
+In PyTorch, the capture operation is conceptually:
+
+```python
+batch = torch.export.Dim("batch", min=1, max=8)
+cache_length = torch.export.Dim(
+    "cache_length", min=1, max=context_limit - 1
+)
+
+exported_decode = torch.export.export(
+    decode_module,
+    args=(example_token_ids, example_positions, example_kv_cache),
+    dynamic_shapes={
+        "token_ids": {0: batch},
+        "positions": {0: batch},
+        "kv_cache": {0: batch, 4: cache_length},
+    },
+)
+```
+
+Here `batch` and `cache_length` are `torch.export.Dim` declarations with the
+ranges above. The example tensors provide one execution from which to capture;
+the separate dynamic-shape declarations determine which other shapes the
+artifact promises. Export can fail or require a source rewrite if the program
+cannot satisfy that declared domain.
 
 ## Internal abstraction {#abstraction-boundary}
 
@@ -116,23 +178,43 @@ Python interpreter and framework object model.
 
 ### Concrete abstraction example {#abstraction-example}
 
-The input above can become format-neutral pseudo-IR:
+The selected decode entry point can become format-neutral pseudo-IR:
 
 ```text
-graph(%weight: parameter f16[256,128],
-      %bias:   parameter f16[256],
-      %x:      user_input f16[B,128])
-  constraints: 1 <= B <= 32
-  %w_t = transpose(%weight, [1,0])   # f16[128,256]
-  %z   = matmul(%x, %w_t)            # f16[B,256]
-  %a   = add(%z, %bias)              # broadcast bias on batch dimension
-  %y   = relu(%a)                    # f16[B,256]
-  return user_output %y
+graph decode(
+    %weights:    parameter ModelWeights,
+    %token_ids:  user_input i64[B,1],
+    %positions:  user_input i64[B],
+    %kv_cache:   request_state f16[B,L,2,H,T,D])
+  constraints: 1 <= B <= 8, 1 <= T < context_limit
+  %hidden       = embedding(%weights.embedding, %token_ids)
+  %q, %k, %v    = project_qkv(%weights.attention, %hidden)
+  %context      = attention(%q, %k, %v, %kv_cache, %positions)
+  %cache_next   = cache_update(%kv_cache, %k, %v, %positions)
+  %decoded      = decoder_rest(%weights, %context)
+  %logits       = matmul(%decoded, %weights.lm_head)
+  return user_output %logits, updated_state %cache_next
 ```
 
-This says more than four operator names: `weight` and `bias` are bound model
-state; `x` is caller data; `B` ranges from 1 to 32; and the output preserves that
-symbol. It does not choose a GEMM kernel or physical buffer schedule.
+This representation says more than the source method name. It identifies the
+chosen entry point, weights, caller inputs, request-scoped state transition,
+data dependencies, and valid values of `B` and `T`. It does not contain the
+whole `generate()` program, nor does it choose an attention kernel, physical
+cache layout, or buffer schedule.
+
+### Typical Layer-2 artifacts {#typical-artifacts}
+
+| Artifact | What it commonly makes explicit |
+| --- | --- |
+| PyTorch `ExportedProgram` | An ATen/FX graph, graph signature, lifted parameters and buffers, constants, and shape constraints |
+| TensorFlow SavedModel | Serialized functions/signatures together with tracked state |
+| ONNX model | A versioned portable graph, typed inputs/outputs, initializers, operator-set imports, and metadata |
+| StableHLO module | Typed high-level tensor operations in a stable framework-to-compiler interchange dialect |
+
+These artifacts do not have identical expressiveness or packaging rules.
+Calling one of them “Layer 2” means it is being used to make the selected model
+contract explicit. Transforming the artifact into target-specific buffers,
+commands, or machine code is a later compilation role.
 
 ### Capture and classify behavior {#capture}
 
@@ -209,9 +291,10 @@ The primary objective is **representation quality**:
 
 Optimizations here include functionalization, canonicalization, decomposition,
 constant folding, dead-code elimination, shape inference, and selective
-specialization. For the linear example, decomposition exposes transpose,
-matmul, add, and ReLU for portable consumers. Preserving `linear` instead might
-retain useful intent for a consumer that supports it.
+specialization. For the decode example, decomposition may expose attention as
+primitive tensor operations for a portable consumer. Preserving a higher-level
+attention operation instead may retain useful intent for a consumer that
+supports it.
 
 Target-dependent fusion, layout search, bufferization, kernel scheduling, and
 code generation belong primarily to [Layer 5](./graph-tensor-compilation-and-optimization.md).
@@ -238,10 +321,12 @@ compilers need inspectable computation. One artifact may provide both views.
 - aliasing, effects, ordering, quantization, and sparsity semantics;
 - optional source, module, layout, placement, and sharding metadata.
 
-For the example, the output package contains the graph above, stored
-`weight/bias`, signature `x[B,128] -> y[B,256]`, constraint `1<=B<=32`, and
-operator/dialect versions. It intentionally omits kernel choice, final buffer
-reuse, and stream assignment.
+For the example, the output package contains the decode graph, stored weights,
+the signature
+`(token_ids[B,1], positions[B], cache[B,...,T,...]) -> (logits[B,V], cache_next)`,
+constraints `1<=B<=8` and `1<=T<context_limit`, and operator/dialect versions.
+It intentionally omits tokenizer behavior, the sampling loop, kernel choice,
+final buffer reuse, and stream assignment.
 
 An `ExportedProgram` contains graph, graph signature, state, constants, and
 constraints. A TensorFlow [SavedModel](https://www.tensorflow.org/guide/saved_model)
@@ -323,10 +408,13 @@ represent linear quantization using operators such as
 ## Sources {#sources}
 
 - [ONNX intermediate representation specification](https://onnx.ai/onnx/repo-docs/IR.html).
+- [ONNX overview](https://onnx.ai/onnx/repo-docs/Overview.html).
+- [StableHLO overview](https://openxla.org/stablehlo).
 - [StableHLO specification](https://openxla.org/stablehlo/spec).
+- [`torch.export` overview](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export.html).
 - [`torch.export` programming model](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export/programming_model.html).
 - [`torch.export` API reference](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export/api_reference.html).
 - [JAX: Jaxpr language](https://docs.jax.dev/en/latest/jaxpr.html).
 - [TensorFlow SavedModel guide](https://www.tensorflow.org/guide/saved_model).
 
-Sources and links checked on 2026-07-21.
+Sources and links checked on 2026-07-29.
