@@ -1,5 +1,5 @@
 ---
-title: "Layer 8: Device Kernels and Operator Implementations"
+title: "Layer 7: Device Kernels and Operator Implementations"
 description: How tensor programs and launch parameters become concrete parallel programs for a device.
 tags:
   - software
@@ -10,17 +10,17 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 9
+sidebar_position: 8
 slug: /software/device-kernels-and-operator-implementations/
 ---
 
-# Layer 8: Device Kernels and Operator Implementations {#layer-8-device-kernels-and-operator-implementations}
+# Layer 7: Device Kernels and Operator Implementations {#layer-8-device-kernels-and-operator-implementations}
 
 ## Summary {#summary}
 
 A device kernel is a concrete parallel program executed by a GPU, NPU, CPU, or
 other accelerator. Operations such as GEMM, attention, softmax, and layer
-normalization define mathematical results; Layer 8 decides how an implementation
+normalization define mathematical results; Layer 7 decides how an implementation
 maps that work to tiles, threads/cores, instructions, and the memory hierarchy.
 
 This is the lowest logical software layer in the map. It produces executable
@@ -71,11 +71,11 @@ kernel parameters:
 ```
 
 The matrix equation, shapes, layouts, and target are supplied facts. Tile sizes,
-warps, stages, and traversal grouping select one Layer-8 implementation.
+warps, stages, and traversal grouping select one Layer-7 implementation.
 
 ## Internal abstraction {#internal-abstraction}
 
-Layer 8 converts the operation into a **parallel program and memory schedule**:
+Layer 7 converts the operation into a **parallel program and memory schedule**:
 
 | Entity | Information represented |
 | --- | --- |
@@ -89,7 +89,7 @@ Layer 8 converts the operation into a **parallel program and memory schedule**:
 
 CUDA expresses this with grids, thread blocks, threads, and memory spaces. The
 Triton language uses blocked tensor programs and lets a compiler map those
-programs to a target. A kernel DSL still has a concrete Layer-8 abstraction even
+programs to a target. A kernel DSL still has a concrete Layer-7 abstraction even
 when final register allocation and instruction scheduling happen later.
 
 ### Concrete abstraction example {#abstraction-example}
@@ -135,7 +135,7 @@ more than an operator's arithmetic count.
 
 ## Output contract {#output-contract}
 
-Before execution, Layer 8 produces:
+Before execution, Layer 7 produces:
 
 - device binary or lower target code plus required architecture/features;
 - kernel symbol/signature and argument layout;
@@ -144,7 +144,7 @@ Before execution, Layer 8 produces:
 - resource metadata such as registers/on-chip storage where available;
 - numerical and synchronization behavior required by the caller.
 
-When Layer 6 launches that artifact, the observable output is updated device
+When Layer 5 launches that artifact, the observable output is updated device
 memory and a completion/error state. For the GEMM example, the artifact promises
 that `C[128,256]` contains the specified f16 result after the launch's completion
 event—not when the asynchronous launch API merely returns.
@@ -155,7 +155,7 @@ documented canonically under [Hardware Platforms](../hardware/index.md).
 
 ## Kernel versus algorithm semantics {#kernel-versus-algorithm-semantics}
 
-Layer 1 states what result is acceptable; Layer 8 must implement that result on
+Layer 1 states what result is acceptable; Layer 7 must implement that result on
 a machine. Reassociation, approximate math, reduced precision, atomics, and race
 behavior can change numerical semantics. Kernel validation therefore needs
 representative shapes and difficult values in addition to performance tests.
@@ -175,7 +175,7 @@ representative shapes and difficult values in addition to performance tests.
 
 - What exact operation/tensor program, shapes, layouts, and target enter the
   implementation?
-- Which knobs are Layer-8 parameters, and what is their validity domain?
+- Which knobs are Layer-7 parameters, and what is their validity domain?
 - How are iteration space, threads/cores, memory, and instructions represented?
 - What are latency, achieved bandwidth/FLOP rate, and bytes per memory level?
 - What are register use, on-chip storage, occupancy, and spill behavior?

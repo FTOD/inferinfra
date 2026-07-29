@@ -1,5 +1,5 @@
 ---
-title: "Layer 6: Device Runtime and Command Submission"
+title: "Layer 5: Device Runtime and Command Submission"
 description: How executable plans and buffer bindings become ordered asynchronous device work.
 tags:
   - software
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 7
+sidebar_position: 6
 slug: /software/device-runtime-and-command-submission/
 ---
 
-# Layer 6: Device Runtime and Command Submission {#layer-6-device-runtime-and-command-submission}
+# Layer 5: Device Runtime and Command Submission {#layer-6-device-runtime-and-command-submission}
 
 ## Summary {#summary}
 
@@ -70,7 +70,7 @@ runtime parameters:
 ```
 
 Kernel handles and buffer requirements are upstream artifacts. Stream counts,
-pool choice, and capture policy are Layer-6 parameters.
+pool choice, and capture policy are Layer-5 parameters.
 
 ## Internal abstraction {#internal-abstraction}
 
@@ -141,21 +141,21 @@ The optimized command DAG is usually the runtime's output. Submission produces:
   command where the API permits;
 - reusable captured graph and allocation/module handles retained for later work.
 
-In the example, Layer 4 does not receive `output_host` merely because submission
+In the example, Layer 3 does not receive `output_host` merely because submission
 returned. It receives a completion event/future whose contract says when the
 buffer is valid. Confusing enqueue completion with device completion creates
 races.
 
 ## Two meanings of scheduling {#two-meanings-of-scheduling}
 
-| Serving scheduler (Layer 3) | Device runtime (Layer 6) |
+| Serving scheduler (Layer 2) | Device runtime (Layer 5) |
 | --- | --- |
 | Chooses requests, sequences, or token steps | Orders copies, kernels, and collectives |
 | Reasons about SLOs, priorities, and fairness | Reasons about dependencies, queues, and events |
 | Owns request-scoped lifecycle | Owns command and buffer completion |
 
 The driver, firmware, and hardware perform further scheduling when submitted
-work is mapped onto physical engines. Layer 6 can expose work and priorities but
+work is mapped onto physical engines. Layer 5 can expose work and priorities but
 does not fully determine that physical schedule.
 
 ## Common failure modes {#common-failure-modes}

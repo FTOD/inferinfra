@@ -1,5 +1,5 @@
 ---
-title: "第 7 层：算子与集合通信库"
+title: "第 6 层：算子与集合通信库"
 description: Operation Descriptor 与 Preference 如何成为可复用的计算或通信执行计划。
 tags:
   - software
@@ -11,11 +11,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 8
+sidebar_position: 7
 slug: /software/operator-and-collective-libraries/
 ---
 
-# 第 7 层：算子与集合通信库 {#layer-7-operator-and-collective-libraries}
+# 第 6 层：算子与集合通信库 {#layer-7-operator-and-collective-libraries}
 
 ## 概要 {#summary}
 
@@ -25,7 +25,7 @@ slug: /software/operator-and-collective-libraries/
 
 ## 输入 {#abstraction-boundary}
 
-Library 并不只是“位于 Runtime 下方”。Compiler 或 Execution Engine 通常构造 Library Request，而 Library 再使用第 6 层把选中的实现入队。
+Library 并不只是“位于 Runtime 下方”。Compiler 或 Execution Engine 通常构造 Library Request，而 Library 再使用第 5 层把选中的实现入队。
 
 ### 上游输入 {#upstream-inputs}
 
@@ -37,7 +37,7 @@ Collective Request 还包含 Communicator/Rank、Send/Receive Buffer、Element C
 
 Library-specific 控制包括 Heuristic Mode、Algorithm/Engine Choice、Workspace Limit、Determinism/Numerical Preference、Autotuning Budget、Cached Plan、Channel/Chunk Parameter、Transport Policy，以及允许的 Preprocessing/Weight Packing。
 
-Caller 的 Input Tensor 是 Runtime Data；Constant Weight 的 Transformed Copy 可能成为 Library-owned Cache State；Workspace Limit 与 Heuristic Mode 是第 7 层优化参数。
+Caller 的 Input Tensor 是 Runtime Data；Constant Weight 的 Transformed Copy 可能成为 Library-owned Cache State；Workspace Limit 与 Heuristic Mode 是第 6 层优化参数。
 
 ### 具体输入示例 {#input-example}
 
@@ -116,7 +116,7 @@ Plan Creation 会返回或缓存：
 - 所需 Packed Operand 或 Preprocessing Artifact；
 - Workspace Size/Alignment 与 Concurrency/Lifetime Rule；
 - API 暴露的 Numerical、Determinism、JIT 与 Compatibility Property；
-- Library 通过第 6 层提交的 Launch/Communication Sequence。
+- Library 通过第 5 层提交的 Launch/Communication Sequence。
 
 Plan Execution 产生 Output Buffer 与 Runtime Completion/Error State。GEMM 示例中，只有 `s0` 上的工作完成后 `D` 才有效；All-reduce 则在 Collective 完成后，让所有参与 Rank 的 Receive Buffer 具有该 Collective 定义的结果。
 
@@ -126,7 +126,7 @@ Plan Execution 产生 Output Buffer 与 Runtime Completion/Error State。GEMM �
 
 这是一条 Interface Boundary，而不一定是 Binary Boundary。Library 内含或生成 Kernel；当 Caller 看到稳定的 Operation/Collective Contract，并把实现选择委托出去时，它属于本层。
 
-当问题转向 Tile、Thread Mapping、Register、Shared Memory、Instruction 与 Synchronization 等具体 Parallel Program 时，就进入第 8 层。
+当问题转向 Tile、Thread Mapping、Register、Shared Memory、Instruction 与 Synchronization 等具体 Parallel Program 时，就进入第 7 层。
 
 ## 常见失败模式 {#common-failure-modes}
 

@@ -1,11 +1,12 @@
 ---
-title: "第 1 层：模型与推理算法"
-description: 说明模型作者如何用可运行程序定义推理任务、模型计算、状态和生成过程。
+title: "第 1 层：模型、推理算法与统一表示"
+description: 说明任务如何成为可运行的模型与推理程序，并进一步形成供 Serving、Execution 和 Compilation 使用的统一 Model Package。
 tags:
   - software
   - inference-stack
   - model-algorithm
-last_reviewed: 2026-07-28
+  - model-representation
+last_reviewed: 2026-07-29
 status: active
 kind: software
 software_categories:
@@ -14,11 +15,12 @@ sidebar_position: 2
 slug: /software/model-and-inference-algorithm/
 ---
 
-# 第 1 层：模型与推理算法 {#layer-1-model-and-inference-algorithm}
+# 第 1 层：模型、推理算法与统一表示 {#layer-1-model-and-inference-algorithm}
 
 ## 概要 {#summary}
 
-第 1 层回答的是：**给定什么数据，要运行什么模型和推理过程，最后得到什么结果？**
+第 1 层回答的是：**给定什么数据，要运行什么模型和推理过程，最后得到什么结果，
+以及怎样把这份定义交给后续推理软件？**
 
 对于文本生成，它通常不是一份抽象的数学说明，而是一组可以直接运行的
 Framework 程序和模型文件。例如，一份典型的 PyTorch + Hugging Face
@@ -38,15 +40,22 @@ Transformers 定义包括：
 Python 程序，加上运行它所需的权重、配置和 Tokenizer**。它既定义程序的最终
 结果，也定义中间一次模型调用产生的 Logit 和 KV Cache。
 
+同一层还会把 Serving、Execution Engine 或 Compiler 需要使用的部分统一化：
+选择 `forward`、`prefill`、`decode` 等部署 Entry Point，并把它们的
+Signature、State 角色、支持的 Shape Domain 与 Operator Semantics 显式写入
+输出。最终输出是一个逻辑上的 **Model Package**；它可以保留可运行的 Framework
+程序，也可以包含 PyTorch `ExportedProgram`、ONNX Model、TensorFlow
+SavedModel 或 StableHLO Module 等 Exported Artifact。
+
 JAX、TensorFlow 和 PyTorch 是同一抽象层级上的 Machine Learning
 Framework：它们都能表示 Tensor 计算、模型参数和状态，只是 API 与状态组织方式
 不同。本页用 PyTorch + Transformers 举例，不要求模型必须采用这两个库。
 
-第 2 层从这份程序出发，对它进行 Graph Capture、Functionalization、
-Serialization 或 IR Translation；第 1 层本身还不是 Compiler IR、Kernel 或
-Device Binary。
+因此，Capture 与 Export 是第 1 层内部形成统一输出的步骤，而不是独立的顶层
+Layer。依赖 Target 的 Fusion、Bufferization、Kernel Scheduling 与 Code
+Generation 仍属于[图/张量编译](./graph-tensor-compilation-and-optimization.md)。
 
-## 输入 {#abstraction-boundary}
+## 第 1 层拿到什么 {#abstraction-boundary}
 
 下面沿用一个具体任务：程序接收提示文本 `"The capital of France is"`，调用一个
 Causal Language Model 生成后续 Token，并返回续写文本；`" Paris."` 是可能的
@@ -91,7 +100,7 @@ Evaluation Dataset 上的 Perplexity、Exact Match 或其他任务指标验证�
 二者都是 `forward()` 的 Operand，但不能只笼统称为“模型状态”：Weight 表示训练
 得到的模型，KV Cache 表示这一次生成已经进行到哪里。
 
-### 推理算法与调用参数 {#layer-local-parameters}
+### 模型编写、推理与统一化选择 {#layer-local-parameters}
 
 推理算法就是普通的 Framework/Python 程序。它先调用 Tokenizer，再重复调用模型
 计算，并用 Framework Tensor Function 实现 Greedy Selection、Sampling 或
@@ -102,9 +111,14 @@ Search，最后按 EOS 或长度条件停止。
 `top_p` 的含义、范围与默认值。Schema 和含义由程序作者定义，而一次调用使用
 `max_new_tokens=16` 还是 `32`，由该次调用决定。
 
-### 具体输入示例 {#input-example}
+本层还要选择部署 Entry Point、Capture Example、Dynamic Shape 声明、目标
+Operator Set 或 IR Dialect、Decomposition Policy 与验证容差。这些选择决定
+可运行程序中的哪些部分会被显式写入 Model Package；它们不是模型 Weight，也
+不是逐请求 Generation Parameter。
 
-同一个例子的输入可以写成：
+### 贯穿示例 {#input-example}
+
+同一个例子可以写成：
 
 ```text
 模型文件：
@@ -121,6 +135,12 @@ Search，最后按 EOS 或长度条件停止。
   evaluation_dataset = 指定版本的数据集
   metric = 指定的 Perplexity 或任务准确率
   acceptance_target = 模型设计者设定的阈值
+
+统一化选择：
+  deployment entrypoints = generate, decode
+  decode batch B = 1..8
+  decode cache length T = 1..context_limit-1
+  exported representation = optional ExportedProgram/ONNX/StableHLO
 ```
 
 ## 内部抽象 {#internal-abstraction}
@@ -240,6 +260,110 @@ class TextGenerator:
 Model Class 提供。设计新架构的人则必须提供这个实现、相应的 Configuration 和
 可加载的 Weight。
 
+### 统一部署 Entry Point {#normalizing-model-output}
+
+可运行程序是语义上的 Source of Truth，但后续组件不应依靠执行任意 Python
+程序来重新猜测接口。第 1 层因此会选择真正跨过模型边界的部分，并把它们的角色
+和有效条件显式写出来。
+
+在贯穿示例中，`TextGenerator.generate()` 保留完整 Reference Behavior，同时
+选择单 Token `decode` 作为部署 Entry Point：
+
+```text
+源程序：
+  generate(prompt, max_new_tokens) -> GenerateResult
+  model.forward(input_ids, positions, kv_cache, use_cache=True)
+      -> (logits, kv_cache_next)
+
+统一后的部署 Entry Point：
+  decode(
+    token_ids: i64[B,1],
+    positions: i64[B],
+    kv_cache: request_state f16[B,L,2,H,T,D]
+  ) -> (
+    logits: f16[B,V],
+    kv_cache_next: updated_request_state
+  )
+  constraints: 1 <= B <= 8, 1 <= T < context_limit
+
+不在这个 Entry Point 内：
+  tokenizer
+  Python sampling and stopping loop
+```
+
+在 PyTorch 中，作者可以用 `torch.export` 把选定的 Module 与声明的 Shape
+Domain 转成 `ExportedProgram`：
+
+```python
+batch = torch.export.Dim("batch", min=1, max=8)
+cache_length = torch.export.Dim(
+    "cache_length", min=1, max=context_limit - 1
+)
+
+exported_decode = torch.export.export(
+    decode_module,
+    args=(example_token_ids, example_positions, example_kv_cache),
+    dynamic_shapes={
+        "token_ids": {0: batch},
+        "positions": {0: batch},
+        "kv_cache": {0: batch, 4: cache_length},
+    },
+)
+```
+
+样例 Tensor 提供 Capture 时使用的一次执行；真正决定 Exported Program 还承诺
+哪些 Shape 的，是 `torch.export.Dim` 声明，而不是样例值本身。
+
+Capture 会运行或符号执行选定的 Callable，并记录遇到的 Tensor Operation。
+这个过程通常称为 **Tracing**。Tracing 不会把任意 Python Syntax 原样复制进
+Graph：
+
+| Export 时遇到的源程序行为 | 统一化结果 |
+| --- | --- |
+| 支持的 Tensor Operation | Operator 及其数据依赖 |
+| 支持的 Data-dependent Condition 或 Loop | 显式 IR Control Flow |
+| 被 Export 配置固定的 Python Value | 选中的值或分支 |
+| 只对部分 Shape/Value 成立的假设 | Guard/Constraint 或 Specialized Artifact |
+| 当前表示无法表达的行为 | 缩小 Entry Point、改写源程序或 Export 失败 |
+
+例如，以 `use_cache=True` Export 时，可以只保留更新 Cache 的路径，并把这一选择
+写入 Artifact 的有效域。如果某个动态 Branch 无法表示，作者必须使用受支持的
+Control-flow Operation，或者缩小 Export Boundary。
+
+统一后的计算可以用与格式无关的伪 IR 表示：
+
+```text
+graph decode(
+    %weights:    parameter ModelWeights,
+    %token_ids:  user_input i64[B,1],
+    %positions:  user_input i64[B],
+    %kv_cache:   request_state f16[B,L,2,H,T,D])
+  constraints: 1 <= B <= 8, 1 <= T < context_limit
+  %hidden       = embedding(%weights.embedding, %token_ids)
+  %q, %k, %v    = project_qkv(%weights.attention, %hidden)
+  %context      = attention(%q, %k, %v, %kv_cache, %positions)
+  %cache_next   = cache_update(%kv_cache, %k, %v, %positions)
+  %logits       = output_projection(%weights, %context)
+  return user_output %logits, updated_state %cache_next
+```
+
+这个表示明确了选定的 Entry Point、随模型保存的 Weight、Caller Data、请求级
+State Transition、Dependency 与有效 Shape Domain；它还没有选择 Attention
+Kernel、物理 KV Layout 或 Buffer Schedule。
+
+常见的统一表示会暴露这份契约的不同部分：
+
+| 形式 | 通常包含的信息 |
+| --- | --- |
+| PyTorch `ExportedProgram` | ATen/FX Graph、Graph Signature、提升为输入的 Parameter/Buffer、Constant 与 Shape Constraint |
+| TensorFlow SavedModel | 序列化 Function/Signature 与被追踪的 State |
+| ONNX Model | 版本化可移植 Graph、Typed Input/Output、Initializer、Opset Import 与 Metadata |
+| StableHLO Module | 稳定 Framework-to-Compiler Dialect 中带类型的高层 Tensor Operation |
+
+ONNX 是典型的统一模型表示。StableHLO 是 Framework-to-Compiler Handoff：
+产生 StableHLO Module 属于本层；依赖 Target 的 Fusion、Lowering、
+Bufferization 与 Code Generation 属于编译层。
+
 ## 优化与决策 {#optimization-targets}
 
 本页不展开模型设计中的数学优化，只记录会改变推理程序契约的决定：
@@ -254,10 +378,15 @@ Model Class 提供。设计新架构的人则必须提供这个实现、相应�
 对后续系统最重要的暴露信息是 Tensor Shape、Operation Structure、KV State
 如何增长、哪些 Decode Step 存在串行依赖，以及允许哪些精度或质量近似。
 
+统一表示还要决定：Export 哪些 Entry Point、承诺怎样的 Shape Domain、是否把
+State Mutation 改成显式 Value Flow、保留还是 Decompose Attention 等高层
+Operator，以及怎样验证 Source/Export Equivalence。这些决策追求的是语义忠实
+和可用的 Handoff，而不是 Target-specific Kernel Performance。
+
 ## 输出契约 {#downward-contract}
 
-第 1 层交给第 2 层的核心输出就是上面的**可运行程序**，以及让它有完整含义所需的
-模型文件。一个典型目录可能是：
+第 1 层输出一个**统一的 Model Package**：既包含可运行的语义定义，也包含后续
+实际组件需要的显式接口与可选 IR。一个典型目录可能是：
 
 ```text
 model/
@@ -267,33 +396,59 @@ model/
 ├── model.safetensors          # 训练得到的 Weight
 ├── tokenizer.json
 ├── generation_config.json     # 或项目自己的 generate.py
+├── exported/
+│   ├── decode.pt2             # 可选 ExportedProgram
+│   └── decode.onnx            # 可选 Interchange Form
 └── reference_tests/           # Shape、行为和质量检查
 ```
 
-从接口上看，第 2 层接到的是：
+它在逻辑上包含：
+
+```text
+ModelPackage {
+  task_contract: 外部输入输出含义与质量标准
+  reference_program: model.forward() + generation procedure
+  model_state: weights, constants, and configuration
+  preprocessing: tokenizer and required postprocessing
+  entrypoints: generate, prefill, decode
+  signatures: argument/result roles, dtypes, Shapes, and State transitions
+  validity: Constraints and Guards for each representation
+  representations: optional ExportedProgram, SavedModel, ONNX, or StableHLO
+  validation: reference behavior, boundary, and quality tests
+}
+```
+
+不要求一种物理格式同时装下所有字段。Hugging Face Repository 可以承载面向
+源码的 Package，ONNX File 或 StableHLO Module 则承载可检查的部署 Entry
+Point。它们属于同一个第 1 层 Handoff，因为它们描述同一模型，并且必须保持
+语义一致。
+
+### 面向 Serving 与 Execution 的 Callable View {#callable-contract}
+
+Serving 与 Execution Engine 需要知道具名 Entry Point、用途、Argument/Result
+结构、支持的 Shape Domain、State Ownership/Update Rule、Preprocessing/
+Postprocessing，以及超出有效域时怎样失败。完整 Reference Interface 是：
 
 ```text
 TextGenerator.generate(
   prompt: str,
   max_new_tokens: int
-) -> GenerateResult {
-  token_ids: list[int],
-  text: str
-}
+) -> GenerateResult {token_ids: list[int], text: str}
 ```
 
-对示例调用，运行时可能返回：
+对于贯穿示例，一个示意结果是
+`GenerateResult(token_ids=[...], text=" Paris.")`。
 
-```text
-GenerateResult(
-  token_ids=[...],
-  text=" Paris."
-)
-```
+### 面向 Compilation 的 Inspectable View {#compiler-contract}
 
-程序、Weight、Configuration 和 Tokenizer 合在一起才是完整输出：只有
-Checkpoint 而没有模型代码，无法知道 Weight 对应什么计算；只有 `forward()`
-而没有生成循环，也无法知道怎样从 Logit 得到最终文本。
+Compiler 需要选定 Graph/Region 的 Dependency、带版本的 Operator Semantics、
+Typed Value、Constant、Shape Symbol 与 Guard、Parameter/Buffer Binding、显式
+State Update，以及相关的 Effect、Quantization、Sparsity、Layout 或 Sharding
+Metadata。前面的统一 `decode` Graph 就是同一模型的这类 View。
+
+只有 Checkpoint 而没有模型代码或约定好的 IR，无法知道 Weight 对应什么计算；
+只有 `forward()` 而没有推理过程，无法知道怎样从 Logit 得到最终文本；Exported
+Graph 如果没有有效 Shape/State Domain，也无法说明后续组件何时可以安全使用它。
 
 ### 发布到 Hugging Face Hub {#publishing-to-hugging-face}
 
@@ -338,10 +493,6 @@ Repository 后续更新时悄悄改变这段代码。`TextGenerator` 或 `genera
 调用它；作者仍须说明它的 Callable Interface 与调用方法，或由另一个 Library/
 Application 完成集成。同样，上传模型本身并不会自动创建一个正在运行的推理服务。
 
-[第 2 层](./framework-and-model-representation.md#layer-input-contract)接收这些
-Python Object、Tensor、Callable Signature 和约束，再把它们表示为可分析或可转换
-的 Framework Graph/IR。
-
 ## 评估问题 {#evaluation-questions}
 
 - 外部输入和最终结果分别是什么？
@@ -352,6 +503,10 @@ Python Object、Tensor、Callable Signature 和约束，再把它们表示为可
 - 哪段程序负责 Sampling/Search 和 Stopping？
 - 交付物是否包含可复现该行为的模型代码、Weight、Configuration、Tokenizer 和
   测试？
+- 为 Serving、Execution 或 Compilation 统一了哪些 Entry Point？
+- 每种 Exported Representation 是否写明 Signature、State 角色、有效 Shape
+  Domain、Guard 与 Operator/Dialect Version？
+- 是否在 Capture Example 之外检查过 Source/Export Equivalence？
 - 需要向下层暴露哪些动态 Shape、State Growth、串行依赖与近似边界？
 
 单个架构的规范描述属于[模型架构](../models/index.md)，特定工作负载比较属于
@@ -359,8 +514,10 @@ Python Object、Tensor、Callable Signature 和约束，再把它们表示为可
 
 ## 相关层级 {#related-layers}
 
-- 下一层：[模型捕获与显式表示](./framework-and-model-representation.md)
+- 下一层：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
+- 使用 IR 的组件：[图/张量编译与优化](./graph-tensor-compilation-and-optimization.md)
 - 总览：[软件栈](./index.md)
+- 术语：[中英术语表](../terminology.md)
 
 ## 资料来源 {#sources}
 
@@ -370,7 +527,12 @@ Python Object、Tensor、Callable Signature 和约束，再把它们表示为可
 - [Hugging Face Transformers：Model Output](https://huggingface.co/docs/transformers/main_classes/output)。
 - [Hugging Face Transformers：Text Generation API](https://huggingface.co/docs/transformers/main_classes/text_generation)。
 - [Hugging Face Transformers：加载自定义模型](https://huggingface.co/docs/transformers/en/models#custom-models)。
+- [`torch.export` 概览](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export.html)。
+- [`torch.export` 编程模型](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export/programming_model.html)。
+- [ONNX 中间表示规范](https://onnx.ai/onnx/repo-docs/IR.html)。
+- [StableHLO 概览与规范](https://openxla.org/stablehlo)。
+- [TensorFlow SavedModel 指南](https://www.tensorflow.org/guide/saved_model)。
 - Vaswani 等，[《Attention Is All You Need》](https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html)，NeurIPS 2017。
 - Leviathan、Kalman 与 Matias，[《Fast Inference from Transformers via Speculative Decoding》](https://proceedings.mlr.press/v202/leviathan23a.html)，ICML 2023。
 
-资料与 API 链接检查于 2026-07-28。
+资料与 API 链接检查于 2026-07-29。

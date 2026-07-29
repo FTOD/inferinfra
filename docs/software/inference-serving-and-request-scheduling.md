@@ -1,5 +1,5 @@
 ---
-title: "Layer 3: Inference Serving and Request Scheduling"
+title: "Layer 2: Inference Serving and Request Scheduling"
 description: How inference services turn request streams and callable model contracts into scheduled model work.
 tags:
   - software
@@ -11,22 +11,22 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 4
+sidebar_position: 3
 slug: /software/inference-serving-and-request-scheduling/
 ---
 
-# Layer 3: Inference Serving and Request Scheduling {#layer-3-inference-serving-and-request-scheduling}
+# Layer 2: Inference Serving and Request Scheduling {#layer-3-inference-serving-and-request-scheduling}
 
 ## Summary {#summary}
 
 This layer turns a workload of client requests into model-execution work. It
 owns request-facing behavior—admission, queues, cancellation, priority,
 streaming, batching, and request-scoped lifecycle—while delegating tensor
-execution to Layer 4.
+execution to Layer 3.
 
 Service deployment introduces objectives that do not exist in the mathematical
 model: arrival/concurrency assumptions, latency and goodput targets,
-availability, fairness, and overload behavior. Layer 3 is where those QoS
+availability, fairness, and overload behavior. Layer 2 is where those QoS
 requirements first become optimization constraints.
 
 Its optimization unit is a changing population of requests competing for model,
@@ -35,8 +35,8 @@ scheduler turns it into acceptable end-to-end latency and goodput.
 
 ## Inputs {#abstraction-boundary}
 
-Layer 3 combines four external handoffs with service-specific policy. Only one
-is a model artifact from Layer 2; deployment requirements and live traffic are
+Layer 2 combines four external handoffs with service-specific policy. Only one
+is a Model Package from Layer 1; deployment requirements and live traffic are
 independent inputs.
 
 ### Upstream and external inputs {#upstream-inputs}
@@ -49,10 +49,10 @@ independent inputs.
   response mode.
 - **Callable model contract:** input/output signature, supported shape domain,
   state ownership rules, and entry points such as `prefill` and `decode`. This
-  comes from [Layer 2](./framework-and-model-representation.md#callable-contract).
+  comes from [Layer 1](./model-and-inference-algorithm.md#callable-contract).
 - **Execution capacity and feedback:** ready model instances, memory/cache
   capacity, accepted batch shapes, completions, errors, and output tensors from
-  Layer 4.
+  Layer 3.
 
 The serving layer should not infer a tokenizer, cache ownership rule, or output
 meaning from an opaque model filename. Those must be part of a versioned model
@@ -93,7 +93,7 @@ layer-local policy:
 
 The QoS contract describes deployment success; the two requests are live
 runtime data; the callable signature is a model handoff; and capacity is
-reported by the engine. `max_batch_tokens` and `decode_priority` are Layer-3
+reported by the engine. `max_batch_tokens` and `decode_priority` are Layer-2
 policy choices used to pursue the QoS objectives.
 
 ## Internal abstraction {#internal-abstraction}
@@ -138,7 +138,7 @@ the engine stores a KV block or launches attention.
 
 ## Optimizations and decisions {#optimization-targets}
 
-Layer-3 optimizations transform the eligible request set into successive step
+Layer-2 optimizations transform the eligible request set into successive step
 plans and manage request-scoped resources:
 
 | Decision | Objective | Main constraint |
@@ -164,7 +164,7 @@ not universal policies.
 
 ## Output contract {#output-contract}
 
-Layer 3 produces two kinds of output.
+Layer 2 produces two kinds of output.
 
 ### Work handed to the execution engine {#engine-work-output}
 
@@ -193,13 +193,13 @@ or fairness history.
 
 Completed engine outputs are demultiplexed into tokens/tensors, finish reasons,
 usage metadata, streamed events, or terminal errors. Request ordering and
-cancellation semantics remain Layer-3 responsibilities even when tensor values
-come from Layer 4.
+cancellation semantics remain Layer-2 responsibilities even when tensor values
+come from Layer 3.
 
 ## Scheduling decisions {#scheduling-decisions}
 
-The word *scheduling* also appears at Layer 6. Layer 3 selects requests and token
-steps using SLOs and request state; Layer 6 orders copies, kernels, and
+The word *scheduling* also appears at Layer 5. Layer 2 selects requests and token
+steps using SLOs and request state; Layer 5 orders copies, kernels, and
 collectives using buffer dependencies and device streams. See
 [Device Runtime and Command Submission](./device-runtime-and-command-submission.md#two-meanings-of-scheduling)
 for that separate abstraction.
@@ -227,7 +227,7 @@ for that separate abstraction.
 
 ## Related layers {#related-layers}
 
-- Model contract: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
+- Model contract: [Model, Inference Algorithm, and Normalized Representation](./model-and-inference-algorithm.md)
 - Consumer: [Model Execution Engine](./model-execution-engine.md)
 - Device scheduling distinction: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Overview: [Software Stack](./index.md)

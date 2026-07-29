@@ -1,6 +1,6 @@
 ---
-title: "第 4 层：模型执行引擎"
-description: 已加载模型如何把计划工作与模型制品转成完整推理步骤。
+title: "第 3 层：模型执行引擎"
+description: 已加载模型如何把计划工作与模型 Artifact 转成完整推理步骤。
 tags:
   - software
   - inference-stack
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 5
+sidebar_position: 4
 slug: /software/model-execution-engine/
 ---
 
-# 第 4 层：模型执行引擎 {#layer-4-model-execution-engine}
+# 第 3 层：模型执行引擎 {#layer-4-model-execution-engine}
 
 ## 概要 {#summary}
 
@@ -24,13 +24,13 @@ slug: /software/model-execution-engine/
 
 ## 输入 {#abstraction-boundary}
 
-第 4 层有多个 Producer，并不存在唯一的“上一层文件”。
+第 3 层从多个组件接收信息，并不存在唯一的“上一层文件”。
 
 ### 上游与外部输入 {#upstream-inputs}
 
-- **来自第 3 层的计划工作：** 被选中的请求/序列、Entry Point、Packed Input、Position/Mask、State Handle 与 Completion Mapping。
-- **来自第 2 层的模型包：** Graph/Signature、Weight、Constant、State Semantics、Shape Constraint 与 Operator Definition。
-- **来自第 5 层的编译制品：** Target Executable、Guard、Entry-point ABI、Memory Plan 与所需 Library/Kernel Call。
+- **来自第 2 层的计划工作：** 被选中的请求/序列、Entry Point、Packed Input、Position/Mask、State Handle 与 Completion Mapping。
+- **来自第 1 层的 Model Package：** Graph/Signature、Weight、Constant、State Semantics、Shape Constraint 与 Operator Definition。
+- **来自第 4 层的编译 Artifact：** Target Executable、Guard、Entry-point ABI、Memory Plan 与所需 Library/Kernel Call。
 - **Device/Backend Capability：** 可用设备、内存、Operator Coverage、通信拓扑，以及下层 Completion/Error。
 
 Scheduler 决定“哪些工作已就绪”，并不决定权重如何 Shard 或哪个 Backend 执行 Operator。
@@ -51,7 +51,7 @@ Engine 配置通常包括 Backend/Provider Order、Numerical/Quantization Policy
 计划工作：
   requests=[A,B], token_ids=[42,17], positions=[800,20], caches=[cache_A,cache_B]
 
-编译制品：
+编译 Artifact：
   decode_profile_1_8 for 1 <= B <= 8; target=gpu0; workspace=64 MiB
 
 本层参数：
@@ -59,7 +59,7 @@ Engine 配置通常包括 Backend/Provider Order、Numerical/Quantization Policy
   workspace_limit=1 GiB, fallback=reject
 ```
 
-模型制品与计划步骤是 Handoff；`tensor_parallel=2` 与 Fallback Policy 是第 4 层参数；实际权重仍是模型状态。
+模型 Artifact 与计划步骤是 Handoff；`tensor_parallel=2` 与 Fallback Policy 是第 3 层参数；实际权重仍是模型状态。
 
 ## 内部抽象 {#internal-abstraction}
 
@@ -95,7 +95,7 @@ ExecutionPlan step-103:
   return logits rows -> {A, B}
 ```
 
-这个表示比第 3 层的 Step Plan 更具体，但仍不暴露 GEMM Tile Size 或 Thread Mapping。
+这个表示比第 2 层的 Step Plan 更具体，但仍不暴露 GEMM Tile Size 或 Thread Mapping。
 
 ## 优化与决策 {#optimization-targets}
 
@@ -111,15 +111,15 @@ Engine 决策作用于 Loaded-model Abstraction：
 | Tensor/Pipeline/Expert Parallel Plan | Per-device Memory 与 Critical Path | Topology、Collective 与 Load Balance |
 | Fallback Route | 扩大正确性覆盖 | Performance Cliff 与可预测性 |
 
-在示例中，`B=2` 选择 `decode_profile_1_8`；Engine 绑定两个请求 Cache，启动 Tensor-parallel Shard，然后合并 Partial Result。若 `B=12`，必须选择另一个有效制品、请求编译、使用 Fallback 或拒绝；强行运行超出 Guard 的制品不是优化。
+在示例中，`B=2` 选择 `decode_profile_1_8`；Engine 绑定两个请求 Cache，启动 Tensor-parallel Shard，然后合并 Partial Result。若 `B=12`，必须选择另一个有效 Artifact、请求编译、使用 Fallback 或拒绝；强行运行超出 Guard 的 Artifact 不是优化。
 
 ONNX Runtime 的 Execution Provider 是 Graph Partition/Provider Assignment 的实际例子。TensorRT 把生成 Serialized Engine 的 Build Phase 与创建 Execution Context 并执行的 Runtime Phase 分开。产品可能组合多层角色，所以论述时应标明组件和版本。
 
 ## 输出契约 {#output-contract}
 
-第 4 层沿不同边产生不同输出。
+第 3 层沿不同边产生不同输出。
 
-### 返回第 3 层的结果 {#serving-output}
+### 返回第 2 层的结果 {#serving-output}
 
 - Per-request Logit、Sampled Token 或 Requested Tensor；
 - 更新后的逻辑 State/Cache Handle 与 Sequence Position；
@@ -130,20 +130,20 @@ ONNX Runtime 的 Execution Provider 是 Graph Partition/Provider Assignment 的�
 
 ### 向下或横向交付的工作 {#lower-output}
 
-- 没有有效 Artifact 时，交给第 5 层的 Compile Request，其中含 IR、Target、Shape、Precision 与 Constraint；
-- 交给第 6 层的 Executable Entry-point Call、Buffer Binding 与 Command Dependency；
-- 交给第 7 层的 Operation/Collective Descriptor 与 Workspace Preference；
+- 没有有效 Artifact 时，交给第 4 层的 Compile Request，其中含 IR、Target、Shape、Precision 与 Constraint；
+- 交给第 5 层的 Executable Entry-point Call、Buffer Binding 与 Command Dependency；
+- 交给第 6 层的 Operation/Collective Descriptor 与 Workspace Preference；
 - Engine 自己保留的 State Update 与 Artifact/Cache Metadata。
 
-优化后的 `ExecutionPlan` 本身通常就是输出，不必再序列化为第二种格式。[第 5 层](./graph-tensor-compilation-and-optimization.md)定义 Compiler I/O，[第 6 层](./device-runtime-and-command-submission.md)定义命令提交。
+优化后的 `ExecutionPlan` 本身通常就是输出，不必再序列化为第二种格式。[第 4 层](./graph-tensor-compilation-and-optimization.md)定义 Compiler I/O，[第 5 层](./device-runtime-and-command-submission.md)定义命令提交。
 
 ## 执行引擎与相邻层 {#adjacent-layers}
 
-- 第 3 层决定哪些 Request/Token Step 应运行。
-- 第 4 层把工作绑定到已加载模型、状态、制品与设备。
-- 第 5 层变换 Graph/Tensor IR，并可能返回 Compiled Variant。
-- 第 6 层提交具体设备命令。
-- 第 7、8 层提供 Primitive Plan 与 Implementation。
+- 第 2 层决定哪些 Request/Token Step 应运行。
+- 第 3 层把工作绑定到已加载模型、状态、Artifact 与设备。
+- 第 4 层变换 Graph/Tensor IR，并可能返回 Compiled Variant。
+- 第 5 层提交具体设备命令。
+- 第 6、7 层提供 Primitive Plan 与 Implementation。
 
 这些是逻辑角色。ONNX Runtime、OpenVINO、TensorRT、vLLM 与 SGLang 都可能打包多个角色。
 
@@ -171,8 +171,8 @@ ONNX Runtime 的 Execution Provider 是 Graph Partition/Provider Assignment 的�
 
 ## 相关层级 {#related-layers}
 
-- 工作 Producer：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
-- 模型制品：[模型捕获与显式表示](./framework-and-model-representation.md)
+- 计划工作的来源：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)
+- Model Package：[模型、推理算法与统一表示](./model-and-inference-algorithm.md)
 - Compiler：[图/张量编译与优化](./graph-tensor-compilation-and-optimization.md)
 - 命令提交：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - 总览：[软件栈](./index.md)

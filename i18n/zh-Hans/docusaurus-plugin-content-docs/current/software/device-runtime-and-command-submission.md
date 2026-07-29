@@ -1,5 +1,5 @@
 ---
-title: "第 6 层：设备 Runtime 与命令提交"
+title: "第 5 层：设备 Runtime 与命令提交"
 description: 可执行计划与 Buffer Binding 如何成为有序的异步设备工作。
 tags:
   - software
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 7
+sidebar_position: 6
 slug: /software/device-runtime-and-command-submission/
 ---
 
-# 第 6 层：设备 Runtime 与命令提交 {#layer-6-device-runtime-and-command-submission}
+# 第 5 层：设备 Runtime 与命令提交 {#layer-6-device-runtime-and-command-submission}
 
 ## 概要 {#summary}
 
@@ -59,7 +59,7 @@ Runtime 控制包括 Device/Context Selection、Stream Pool/Priority、Memory-po
   memory_pool=pool0, capture_repeated_decode=true
 ```
 
-Kernel Handle 和 Buffer Requirement 是上游制品；Stream Count、Pool Choice 与 Capture Policy 是第 6 层参数。
+Kernel Handle 和 Buffer Requirement 是上游 Artifact；Stream Count、Pool Choice 与 Capture Policy 是第 5 层参数。
 
 ## 内部抽象 {#internal-abstraction}
 
@@ -118,17 +118,17 @@ CUDA 在该边界提供 Runtime 与 Driver API；HIP 提供类似的 Device、Me
 - API 能提供的、关联到 Context/Stream/Command 的异步 Error/Status；
 - 为后续工作保留的 Captured Graph 与 Allocation/Module Handle。
 
-在示例中，Submission 返回并不意味着第 4 层已经能读取 `output_host`；它拿到的是一个 Event/Future，契约说明 Buffer 何时有效。混淆 Enqueue Completion 与 Device Completion 会制造 Race。
+在示例中，Submission 返回并不意味着第 3 层已经能读取 `output_host`；它拿到的是一个 Event/Future，契约说明 Buffer 何时有效。混淆 Enqueue Completion 与 Device Completion 会制造 Race。
 
 ## 两种调度 {#two-meanings-of-scheduling}
 
-| 服务 Scheduler（第 3 层） | 设备 Runtime（第 6 层） |
+| 服务 Scheduler（第 2 层） | 设备 Runtime（第 5 层） |
 | --- | --- |
 | 选择 Request、Sequence 或 Token Step | 排列 Copy、Kernel 与 Collective |
 | 推理 SLO、Priority 与 Fairness | 推理 Dependency、Queue 与 Event |
 | 拥有请求级生命周期 | 拥有 Command/Buffer Completion |
 
-Driver、Firmware 与 Hardware 会进一步把提交工作映射到物理引擎。第 6 层可以暴露 Work 与 Priority，却不能完全决定物理 Schedule。
+Driver、Firmware 与 Hardware 会进一步把提交工作映射到物理引擎。第 5 层可以暴露 Work 与 Priority，却不能完全决定物理 Schedule。
 
 ## 常见失败模式 {#common-failure-modes}
 
@@ -154,7 +154,7 @@ Driver、Firmware 与 Hardware 会进一步把提交工作映射到物理引擎�
 
 ## 相关层级 {#related-layers}
 
-- Plan Producer：[模型执行引擎](./model-execution-engine.md)与[图/张量编译](./graph-tensor-compilation-and-optimization.md)
+- Command Plan 来源：[模型执行引擎](./model-execution-engine.md)与[图/张量编译](./graph-tensor-compilation-and-optimization.md)
 - Library Caller/Callee：[Operator 与集合通信库](./operator-and-collective-libraries.md)
 - 具体程序：[设备 Kernel 与算子实现](./device-kernels-and-operator-implementations.md)
 - 请求调度：[推理服务与请求调度](./inference-serving-and-request-scheduling.md)

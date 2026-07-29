@@ -1,11 +1,12 @@
 ---
-title: "Layer 1: Model and Inference Algorithm"
-description: How model authors use runnable programs to define an inference task, model computation, state, and generation procedure.
+title: "Layer 1: Model, Inference Algorithm, and Normalized Representation"
+description: How a task becomes a runnable model and inference program, then a normalized model package for serving, execution, and compilation.
 tags:
   - software
   - inference-stack
   - model-algorithm
-last_reviewed: 2026-07-28
+  - model-representation
+last_reviewed: 2026-07-29
 status: active
 kind: software
 software_categories:
@@ -14,12 +15,13 @@ sidebar_position: 2
 slug: /software/model-and-inference-algorithm/
 ---
 
-# Layer 1: Model and Inference Algorithm {#layer-1-model-and-inference-algorithm}
+# Layer 1: Model, Inference Algorithm, and Normalized Representation {#layer-1-model-and-inference-algorithm}
 
 ## Summary {#summary}
 
 Layer 1 answers: **given what data, which model and inference procedure should
-run, and what result should they produce?**
+run, what result should they produce, and how is that definition handed to the
+rest of the inference stack?**
 
 For text generation, this is usually not just an abstract mathematical
 specification. It is a set of runnable framework programs and model files. A
@@ -42,16 +44,25 @@ configuration, and tokenizer needed to run it**. It defines both the program's
 final result and intermediate outputs such as logits and the key-value (KV)
 cache from one model call.
 
+The same layer then normalizes the parts that Serving, an Execution Engine, or
+a Compiler must use. It selects deployment Entry Points such as `forward`,
+`prefill`, and `decode`, and makes their Signature, State roles, supported Shape
+domain, and Operator semantics explicit. The output is one logical
+**Model Package**, which may retain the runnable Framework program and may also
+contain an exported Artifact such as a PyTorch `ExportedProgram`, ONNX Model,
+TensorFlow SavedModel, or StableHLO Module.
+
 JAX, TensorFlow, and PyTorch are machine learning frameworks at the same level
 of abstraction. Each can represent tensor computation, model parameters, and
 state, although their APIs and state organization differ. This page uses
 PyTorch and Transformers as a concrete example; neither library is mandatory.
 
-Layer 2 starts from this program and may capture a graph, functionalize or
-serialize it, or translate it into an intermediate representation (IR). Layer 1
-is not itself a compiler IR, kernel, or device binary.
+Capture and Export are therefore internal steps of Layer 1, not a separate
+top-level layer. Target-dependent Fusion, Bufferization, Kernel Scheduling, and
+Code Generation remain responsibilities of
+[Graph/Tensor Compilation](./graph-tensor-compilation-and-optimization.md).
 
-## Inputs {#abstraction-boundary}
+## What Layer 1 receives {#abstraction-boundary}
 
 The rest of the page follows one concrete task. A program receives the prompt
 `"The capital of France is"`, invokes a causal language model to generate more
@@ -101,7 +112,7 @@ Both are operands of `forward()`, but calling both “model state” hides an
 important difference. Weights represent the trained model; the KV cache
 represents how far one particular generation has progressed.
 
-### Inference algorithm and invocation parameters {#layer-local-parameters}
+### Authoring, inference, and normalization choices {#layer-local-parameters}
 
 The inference algorithm is ordinary framework and Python code. It calls the
 tokenizer, repeatedly invokes model computation, uses framework tensor
@@ -114,7 +125,13 @@ the meaning, valid range, and default of `temperature` and `top_p`. The author
 defines the schema and meaning, while each invocation chooses, for example,
 whether `max_new_tokens` is `16` or `32`.
 
-### Concrete input example {#input-example}
+Layer-local normalization choices select the deployment Entry Points, Capture
+examples, Dynamic Shape declarations, target Operator Set or IR Dialect,
+Decomposition policy, and validation tolerances. These choices determine which
+parts of the runnable program become explicit in the Model Package; they are not
+model weights or per-request generation parameters.
+
+### Running example {#input-example}
 
 The inputs to the running example are:
 
@@ -133,6 +150,12 @@ quality check:
   evaluation_dataset = a specified dataset version
   metric = a specified perplexity or task-accuracy metric
   acceptance_target = a threshold selected by the model designer
+
+normalization choices:
+  deployment entrypoints = generate, decode
+  decode batch B = 1..8
+  decode cache length T = 1..context_limit-1
+  exported representation = optional ExportedProgram/ONNX/StableHLO
 ```
 
 ## Internal abstraction {#internal-abstraction}
@@ -255,6 +278,116 @@ Transformers already supports; the library's model class provides it. The
 designer of a new architecture must supply that implementation, its
 configuration, and loadable weights.
 
+### Normalizing deployment Entry Points {#normalizing-model-output}
+
+The runnable program is the semantic source of truth, but later components
+should not need to rediscover its interface by executing arbitrary Python.
+Layer 1 therefore selects the parts that cross the model boundary and writes
+their roles and validity conditions explicitly.
+
+For the running example, `TextGenerator.generate()` remains the complete
+reference behavior, while a one-token `decode` call is selected as a
+deployment Entry Point:
+
+```text
+source program:
+  generate(prompt, max_new_tokens) -> GenerateResult
+  model.forward(input_ids, positions, kv_cache, use_cache=True)
+      -> (logits, kv_cache_next)
+
+normalized deployment entrypoint:
+  decode(
+    token_ids: i64[B,1],
+    positions: i64[B],
+    kv_cache: request_state f16[B,L,2,H,T,D]
+  ) -> (
+    logits: f16[B,V],
+    kv_cache_next: updated_request_state
+  )
+  constraints: 1 <= B <= 8, 1 <= T < context_limit
+
+outside this entrypoint:
+  tokenizer
+  Python sampling and stopping loop
+```
+
+In PyTorch, an author can use `torch.export` to turn the selected Module and
+declared Shape domain into an `ExportedProgram`:
+
+```python
+batch = torch.export.Dim("batch", min=1, max=8)
+cache_length = torch.export.Dim(
+    "cache_length", min=1, max=context_limit - 1
+)
+
+exported_decode = torch.export.export(
+    decode_module,
+    args=(example_token_ids, example_positions, example_kv_cache),
+    dynamic_shapes={
+        "token_ids": {0: batch},
+        "positions": {0: batch},
+        "kv_cache": {0: batch, 4: cache_length},
+    },
+)
+```
+
+The example Tensor values provide one execution used during Capture. The
+`torch.export.Dim` declarations, not those example values alone, define the
+other Shapes promised by the exported program.
+
+Capture runs or symbolically evaluates the selected Callable and records the
+Tensor Operations it encounters. This process is commonly called **Tracing**.
+It does not copy arbitrary Python syntax into the Graph:
+
+| Source behavior encountered during Export | Normalized result |
+| --- | --- |
+| Supported Tensor Operation | An Operator and its data dependencies |
+| Supported data-dependent condition or loop | Explicit IR Control Flow |
+| Python value fixed by Export configuration | The selected value or branch |
+| Assumption valid only for some Shapes/values | A Guard/Constraint or Specialized Artifact |
+| Behavior that the representation cannot express | A narrower Entry Point, source rewrite, or Export failure |
+
+For example, exporting with `use_cache=True` may keep only the cache-updating
+path and make that choice part of the Artifact's valid domain. If a dynamic
+branch cannot be represented, the author must use a supported Control-flow
+Operation or narrow the exported boundary.
+
+The normalized computation can be summarized as format-neutral pseudo-IR:
+
+```text
+graph decode(
+    %weights:    parameter ModelWeights,
+    %token_ids:  user_input i64[B,1],
+    %positions:  user_input i64[B],
+    %kv_cache:   request_state f16[B,L,2,H,T,D])
+  constraints: 1 <= B <= 8, 1 <= T < context_limit
+  %hidden       = embedding(%weights.embedding, %token_ids)
+  %q, %k, %v    = project_qkv(%weights.attention, %hidden)
+  %context      = attention(%q, %k, %v, %kv_cache, %positions)
+  %cache_next   = cache_update(%kv_cache, %k, %v, %positions)
+  %logits       = output_projection(%weights, %context)
+  return user_output %logits, updated_state %cache_next
+```
+
+This representation identifies the selected Entry Point, packaged weights,
+caller data, request-scoped State transition, dependencies, and valid Shape
+domain. It still does not select an Attention Kernel, physical KV layout, or
+Buffer schedule.
+
+Common normalized forms expose different subsets of this contract:
+
+| Form | What it normally carries |
+| --- | --- |
+| PyTorch `ExportedProgram` | ATen/FX Graph, Graph Signature, lifted Parameters/Buffers, Constants, and Shape Constraints |
+| TensorFlow SavedModel | Serialized Functions/Signatures and tracked State |
+| ONNX Model | Versioned portable Graph, typed inputs/outputs, Initializers, Opset imports, and Metadata |
+| StableHLO Module | Typed high-level Tensor Operations in a stable Framework-to-Compiler Dialect |
+
+ONNX is a typical normalized model representation. StableHLO is a
+Framework-to-Compiler handoff: producing the StableHLO Module belongs here,
+while target-dependent Fusion, Lowering, Bufferization, and Code Generation
+belong to the compilation layer.
+
 ## Optimizations and decisions {#optimization-targets}
 
 This page does not expand on mathematical model optimization. It records only
@@ -272,11 +405,17 @@ The most useful information to expose to later system layers is tensor shape,
 operation structure, KV-state growth, serial dependencies between decode steps,
 and the permitted accuracy or quality approximations.
 
+Normalization adds several representation decisions: which Entry Points to
+export, which Shape domain to promise, whether State mutation becomes explicit
+value flow, whether a high-level Operator such as Attention is preserved or
+decomposed, and how source/export equivalence is validated. Their objective is
+semantic fidelity and a useful handoff—not target-specific Kernel performance.
+
 ## Output contract {#downward-contract}
 
-The core Layer-1 output handed to Layer 2 is the **runnable program** above,
-together with the model files that give it complete meaning. A typical
-directory might contain:
+Layer 1 returns a **normalized Model Package**: the runnable semantic definition
+plus the explicit interfaces and optional IR needed by actual downstream
+components. A typical directory might contain:
 
 ```text
 model/
@@ -286,34 +425,64 @@ model/
 ├── model.safetensors          # trained weights
 ├── tokenizer.json
 ├── generation_config.json     # or the project's own generate.py
+├── exported/
+│   ├── decode.pt2             # optional ExportedProgram
+│   └── decode.onnx            # optional interchange form
 └── reference_tests/           # shape, behavior, and quality checks
 ```
 
-As an interface, Layer 2 receives:
+The logical content is:
+
+```text
+ModelPackage {
+  task_contract: external input/output meaning and quality criteria
+  reference_program: model.forward() + generation procedure
+  model_state: weights, constants, and configuration
+  preprocessing: tokenizer and required postprocessing
+  entrypoints: generate, prefill, decode
+  signatures: argument/result roles, dtypes, Shapes, and State transitions
+  validity: Constraints and Guards for each representation
+  representations: optional ExportedProgram, SavedModel, ONNX, or StableHLO
+  validation: reference behavior, boundary, and quality tests
+}
+```
+
+No single physical format must contain every field. A Hugging Face repository
+may carry the source-facing package, while an ONNX file or StableHLO Module
+carries an inspectable deployment Entry Point. They belong to one Layer-1
+handoff because they describe the same model and must remain semantically
+consistent.
+
+### Callable view for Serving and execution {#callable-contract}
+
+Serving and the Execution Engine need named Entry Points, their purpose,
+argument/result structure, supported Shape domain, State ownership and update
+rules, preprocessing/postprocessing, and expected failure outside the valid
+domain. For the full reference interface:
 
 ```text
 TextGenerator.generate(
   prompt: str,
   max_new_tokens: int
-) -> GenerateResult {
-  token_ids: list[int],
-  text: str
-}
+) -> GenerateResult {token_ids: list[int], text: str}
 ```
 
-For the example invocation, a runtime result might be:
+For the running invocation, an illustrative result is
+`GenerateResult(token_ids=[...], text=" Paris.")`.
 
-```text
-GenerateResult(
-  token_ids=[...],
-  text=" Paris."
-)
-```
+### Inspectable view for Compilation {#compiler-contract}
 
-The program, weights, configuration, and tokenizer together form the complete
-output. A checkpoint without model code does not say what computation interprets
-its weights; a `forward()` function without the generation loop does not say
-how logits become final text.
+The Compiler needs the selected Graph/Region dependencies, versioned Operator
+semantics, typed values, Constants, Shape symbols and Guards, Parameter/Buffer
+bindings, explicit State updates, and relevant Effect, Quantization, Sparsity,
+Layout, or Sharding Metadata. The normalized `decode` Graph above is this view
+of the same model.
+
+A Checkpoint without model code or an agreed IR does not say what computation
+interprets its weights. A `forward()` implementation without the inference
+procedure does not say how logits become final text. An exported Graph without
+its valid Shape/State domain does not say when later components may safely use
+it.
 
 ### Publishing to Hugging Face Hub {#publishing-to-hugging-face}
 
@@ -363,10 +532,6 @@ packaged by another library, or integrated into the consuming application.
 Likewise, uploading a model does not by itself create a running inference
 service.
 
-[Layer 2](./framework-and-model-representation.md#layer-input-contract) receives
-these Python objects, tensors, callable signatures, and constraints, then
-represents them as a framework graph or IR that can be analyzed and transformed.
-
 ## Evaluation questions {#evaluation-questions}
 
 - What are the external input and final result?
@@ -377,6 +542,10 @@ represents them as a framework graph or IR that can be analyzed and transformed.
 - Which program implements sampling or search and stopping?
 - Does the handoff include the model code, weights, configuration, tokenizer,
   and tests needed to reproduce the behavior?
+- Which Entry Points are normalized for Serving, Execution, or Compilation?
+- Does each exported representation state its Signature, State roles, valid
+  Shape domain, Guards, and Operator/Dialect versions?
+- Has Source/Export equivalence been checked beyond the Capture examples?
 - Which dynamic shapes, state growth, serial dependencies, and approximation
   boundaries must later layers see?
 
@@ -386,8 +555,10 @@ under [Cross-Layer Analyses](../analyses/index.md).
 
 ## Related layers {#related-layers}
 
-- Next: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
+- Next: [Inference Serving and Request Scheduling](./inference-serving-and-request-scheduling.md)
+- Compilation consumer: [Graph/Tensor Compilation and Optimization](./graph-tensor-compilation-and-optimization.md)
 - Overview: [Software Stack](./index.md)
+- Terminology: [English–Chinese Terminology](../terminology.md)
 
 ## Sources {#sources}
 
@@ -397,7 +568,12 @@ under [Cross-Layer Analyses](../analyses/index.md).
 - [Hugging Face Transformers: Model outputs](https://huggingface.co/docs/transformers/main_classes/output).
 - [Hugging Face Transformers: Text generation API](https://huggingface.co/docs/transformers/main_classes/text_generation).
 - [Hugging Face Transformers: Loading custom models](https://huggingface.co/docs/transformers/en/models#custom-models).
+- [`torch.export` overview](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export.html).
+- [`torch.export` programming model](https://docs.pytorch.org/docs/main/user_guide/torch_compiler/export/programming_model.html).
+- [ONNX intermediate representation specification](https://onnx.ai/onnx/repo-docs/IR.html).
+- [StableHLO overview and specification](https://openxla.org/stablehlo).
+- [TensorFlow SavedModel guide](https://www.tensorflow.org/guide/saved_model).
 - Vaswani et al., [“Attention Is All You Need”](https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html), NeurIPS 2017.
 - Leviathan, Kalman, and Matias, [“Fast Inference from Transformers via Speculative Decoding”](https://proceedings.mlr.press/v202/leviathan23a.html), ICML 2023.
 
-Sources and API links checked 2026-07-28.
+Sources and API links checked 2026-07-29.

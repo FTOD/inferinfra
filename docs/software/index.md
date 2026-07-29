@@ -16,19 +16,20 @@ A model is first designed or selected to satisfy a task's mathematical and
 quality requirements. Deployment is a separate step: it combines a represented
 model with a runtime request stream and service quality-of-service (QoS)
 objectives, then turns the resulting work into hardware execution. This guide
-first treats that complete software stack as one module, then uses eight logical
+first treats that complete software stack as one module, then uses seven logical
 layers to add detail without losing the system boundary.
 
 :::info[Logical roles, not product boxes]
 
 The numbering is a reading aid, not a claim that every artifact flows through
-eight components in order. A serving system may include a model engine; an
+seven components in order. A serving system may include a model engine; an
 engine may invoke a compiler; a compiler or engine may call an operator library;
 and a library uses a device runtime to launch its kernels. Classify a decision by
 the abstraction it changes, not by the product name that implements it.
 
-Layer 1 defines the workload above executable software. Physical hardware is the
-substrate below Layer 8. Deployments may skip or combine intermediate roles.
+Layer 1 defines and normalizes the workload above executable software. Physical
+hardware is the substrate below Layer 7. Deployments may skip or combine
+intermediate roles.
 
 :::
 
@@ -36,22 +37,27 @@ substrate below Layer 8. Deployments may skip or combine intermediate roles.
 
 Each dedicated layer page follows the same contract-first method:
 
-1. **Inputs:** distinguish upstream/external artifacts and values from
-   layer-local parameters.
+1. **Incoming information and controls:** name the source component and
+   distinguish external values, cross-layer artifacts, and layer-local
+   configuration. Use `Inputs` as a section title only when it cannot be
+   confused with model inputs.
 2. **Internal abstraction:** show the entities and constraints the layer uses to
    reason about those inputs, followed immediately by a concrete example.
 3. **Optimizations and decisions:** explain transformations only after their
    target representation is visible.
-4. **Output contract:** name each real consumer and the minimum semantics passed
-   to it.
+4. **Output contract:** name the actual receiving component and the minimum
+   semantics passed to it.
 
 The word *parameter* must be qualified. A model weight, request-time value,
 request-scoped state, compiler option, library preference, and kernel tile size
 all enter some computation, but they have different owners and lifetimes.
 
-Use an adjacent page as the canonical definition. For example, Layer 2 defines
-the callable model contract; Layer 3 lists only the callable fields needed for
-scheduling rather than redefining export semantics.
+Use an adjacent page as the canonical definition. For example, Layer 1 defines
+the callable model contract; Layer 2 lists only the fields needed for scheduling
+rather than redefining model or Export semantics.
+
+The [English–Chinese terminology table](../terminology.md) defines recurring
+terms and recommended Simplified Chinese usage.
 
 ## System-level inputs {#system-inputs}
 
@@ -96,10 +102,10 @@ view retains four progressively refined kinds of information:
 
 | View | Information represented | Canonical detail |
 | --- | --- | --- |
-| Semantic workload | Required computation, model-owned state, input/output meaning, and allowed approximation | Layers 1–2 |
-| Deployment execution | Request identity and lifecycle, QoS, schedulable work, loaded model state, and result ownership | Layers 3–4 |
-| Executable program | Target-specialized operations, buffers, primitive plans, and concrete parallel programs | Layers 5, 7, and 8 |
-| Device work | Resources, command dependencies, submission, completion, and error visibility | Layer 6 |
+| Semantic workload | Required computation, model-owned state, input/output meaning, normalized Entry Points, and allowed approximation | Layer 1 |
+| Deployment execution | Request identity and lifecycle, QoS, schedulable work, loaded model state, and result ownership | Layers 2–3 |
+| Executable program | Target-specialized operations, buffers, primitive plans, and concrete parallel programs | Layers 4, 6, and 7 |
+| Device work | Resources, command dependencies, submission, completion, and error visibility | Layer 5 |
 
 A role owns the decisions made in one of these views. An edge states which
 information another role may rely on. This is the root page's internal
@@ -114,34 +120,32 @@ flowchart TD
   task["Task semantics and model quality requirements"]
   deploy["Deployment workload and QoS objectives"]
   requests["Runtime request stream"]
-  l1["1. Model and inference algorithm"]
-  l2["2. Framework and model representation"]
-  l3["3. Serving and request scheduling"]
-  l4["4. Model execution engine"]
-  l5["5. Graph/tensor compilation"]
-  l6["6. Device runtime and command submission"]
-  l7["7. Operator and collective libraries"]
-  l8["8. Device kernels"]
+  l1["1. Model, inference algorithm, and normalized representation"]
+  l2["2. Serving and request scheduling"]
+  l3["3. Model execution engine"]
+  l4["4. Graph/tensor compilation"]
+  l5["5. Device runtime and command submission"]
+  l6["6. Operator and collective libraries"]
+  l7["7. Device kernels"]
   hw["Hardware"]
 
   task -->|"quality target and mathematical task"| l1
-  deploy -->|"traffic model, SLOs, and service policy"| l3
-  requests -->|"live requests"| l3
-  l1 -->|"mathematical model and algorithm contract"| l2
-  l2 -->|"callable contract"| l3
-  l2 -->|"model package"| l4
-  l2 -->|"compiler-facing IR"| l5
-  l3 -->|"scheduled StepPlan"| l4
-  l4 -->|"compile request"| l5
-  l5 -->|"compiled artifact"| l4
-  l4 -->|"command plan"| l6
-  l4 -->|"primitive requests"| l7
-  l5 -->|"primitive requests or target commands"| l7
-  l7 -->|"selected implementations"| l8
-  l7 -->|"enqueue through runtime"| l6
-  l6 -->|"launch and synchronize"| l8
-  l8 -->|"device instructions and memory operations"| hw
-  l4 -->|"per-request results"| l3
+  deploy -->|"traffic model, SLOs, and service policy"| l2
+  requests -->|"live requests"| l2
+  l1 -->|"callable contract"| l2
+  l1 -->|"Model Package"| l3
+  l1 -->|"compiler-facing IR"| l4
+  l2 -->|"scheduled StepPlan"| l3
+  l3 -->|"compile request"| l4
+  l4 -->|"compiled Artifact"| l3
+  l3 -->|"command plan"| l5
+  l3 -->|"primitive requests"| l6
+  l4 -->|"primitive requests or target commands"| l6
+  l6 -->|"selected implementations"| l7
+  l6 -->|"enqueue through Runtime"| l5
+  l5 -->|"launch and synchronize"| l7
+  l7 -->|"device instructions and memory operations"| hw
+  l3 -->|"per-request results"| l2
 ```
 
 *Conceptual handoff map created for this project. Arrows show important data and
@@ -150,27 +154,26 @@ budgets, and target descriptions enter each relevant layer independently.*
 
 The three top inputs must remain distinct. Task semantics and model
 quality/accuracy requirements define Layer 1. Only after a callable model exists
-do deployment workload, QoS objectives, and live requests enter Layer 3. A
+do deployment workload, QoS objectives, and live requests enter Layer 2. A
 deadline or TTFT target therefore constrains scheduling; it is not a property of
 the model's mathematical function.
 
 More generally, “the previous layer's output” is not always the only input.
-Layer 5 may be called by Layer 4 and return an artifact to it. Layer 7 accepts
-operation requests from engines or compilers and then enqueues work through
-Layer 6.
+Layer 4 may be called by Layer 3 and return an Artifact to it. Layer 6 accepts
+Operation requests from Engines or Compilers and then enqueues work through
+Layer 5.
 
 ## Layer contracts at a glance {#layer-summary}
 
 | Layer | Main non-local input | Internal abstraction | Main optimization target | Output |
 | --- | --- | --- | --- | --- |
-| [1. Model and inference algorithm](./model-and-inference-algorithm.md) | Task semantics, input/output domain, quality target, model/checkpoint | Model program, logical state, and inference-controller program | Task quality/accuracy and mathematical correctness | Executable semantic definition of the model and inference procedure |
-| [2. Model capture and explicit representation](./framework-and-model-representation.md) | Layer-1 source program and state, selected entry point | Typed graph/package with roles, effects, and validity domain | Fidelity, analyzability, portability, and useful specialization | Explicit callable model contract and compiler-facing IR |
-| [3. Inference serving and request scheduling](./inference-serving-and-request-scheduling.md) | Deployment/QoS contract, request stream, callable model, engine capacity | Request/sequence state, queues, cache records, `StepPlan` | TTFT, TPOT, SLO goodput, fairness, reuse | Scheduled engine work and client responses |
-| [4. Model execution engine](./model-execution-engine.md) | `StepPlan`, model package, compiled artifacts | Loaded `ModelInstance`, bindings, state store, `ExecutionPlan` | Model-step latency, capacity, backend coverage, parallel execution | Results, compile requests, and bound lower-level work |
-| [5. Graph/tensor compilation](./graph-tensor-compilation-and-optimization.md) | Compiler-facing IR and target capabilities | Multi-level graph, tensor/loop, buffer, and command IR | Fusion, layout, precision, memory, specialization, code generation | Guarded executable artifact and ABI |
-| [6. Device runtime and command submission](./device-runtime-and-command-submission.md) | Executable commands, buffers, dependencies | Context/resource table, streams, events, command DAG | Submission overhead, safe reuse, dependency ordering, overlap | Queued device work and completion/error state |
-| [7. Operator and collective libraries](./operator-and-collective-libraries.md) | Operation/collective descriptor and runtime buffers | Problem descriptor, candidates, execution plan | Reusable shape/layout/topology-aware plan selection | Plan, workspace/packing contract, enqueued implementation |
-| [8. Device kernels](./device-kernels-and-operator-implementations.md) | Tensor program, target, runtime shapes/buffers | Parallel tile/thread/memory/instruction schedule | Data movement, locality, occupancy, vector/matrix utilization | Device binary/launch contract and updated buffers |
+| [1. Model, inference algorithm, and normalized representation](./model-and-inference-algorithm.md) | Task semantics, input/output domain, quality target, model/checkpoint | Runnable model/inference programs plus normalized Entry Points and representations | Task quality, semantic fidelity, and a usable model handoff | Model Package with callable contract, state, files, validity domain, and optional compiler-facing IR |
+| [2. Inference serving and request scheduling](./inference-serving-and-request-scheduling.md) | Deployment/QoS contract, request stream, callable model, engine capacity | Request/sequence state, queues, cache records, `StepPlan` | TTFT, TPOT, SLO goodput, fairness, reuse | Scheduled engine work and client responses |
+| [3. Model execution engine](./model-execution-engine.md) | `StepPlan`, Model Package, compiled Artifacts | Loaded `ModelInstance`, bindings, state store, `ExecutionPlan` | Model-step latency, capacity, backend coverage, parallel execution | Results, compile requests, and bound lower-level work |
+| [4. Graph/tensor compilation](./graph-tensor-compilation-and-optimization.md) | Compiler-facing IR and target capabilities | Multi-level graph, tensor/loop, buffer, and command IR | Fusion, layout, precision, memory, specialization, code generation | Guarded executable Artifact and ABI |
+| [5. Device runtime and command submission](./device-runtime-and-command-submission.md) | Executable commands, buffers, dependencies | Context/resource table, streams, events, command DAG | Submission overhead, safe reuse, dependency ordering, overlap | Queued device work and completion/error state |
+| [6. Operator and collective libraries](./operator-and-collective-libraries.md) | Operation/collective descriptor and runtime buffers | Problem descriptor, candidates, execution plan | Reusable shape/layout/topology-aware plan selection | Plan, workspace/packing contract, enqueued implementation |
+| [7. Device kernels](./device-kernels-and-operator-implementations.md) | Tensor program, target, runtime shapes/buffers | Parallel tile/thread/memory/instruction schedule | Data movement, locality, occupancy, vector/matrix utilization | Device binary/launch contract and updated buffers |
 
 The dedicated pages define layer-local parameters separately. This table omits
 them to keep the cross-layer handoffs visible.
@@ -214,10 +217,8 @@ detail at child scopes without making any child object the representation of
 the whole stack.
 
 ```text
-Layer 1 workload:
-  probability model p(next_token | prefix) + mathematically defined sampling rule
-
-Layer 2 representation:
+Layer 1 normalized model:
+  probability model p(next_token | prefix) + sampling rule
   decode(token[1,1], position[1], cache_state) -> logits[1,V], cache_state_next
 
 deployment contract:
@@ -226,45 +227,45 @@ deployment contract:
 runtime input:
   live requests carrying token sequences and generation parameters
 
-Layer 3 abstraction:
+Layer 2 abstraction:
   StepPlan {request=A, phase=decode, position=800, cache=A.cache}
 
-Layer 4 abstraction:
+Layer 3 abstraction:
   ExecutionPlan {variant=decode_B1_8, bindings, tensor-parallel ranks}
 
-Layer 5 artifact:
+Layer 4 Artifact:
   guarded entrypoint + buffer plan + generated kernels/library calls
 
-Layer 6 abstraction:
+Layer 5 abstraction:
   command DAG of waits, launches, collective, and completion event
 
-Layer 7 abstraction:
+Layer 6 abstraction:
   selected GEMM/attention/all-reduce execution plans and workspaces
 
-Layer 8 abstraction:
+Layer 7 abstraction:
   concrete tile/thread/memory schedule and target binary
 ```
 
-At every step, information is both added and hidden. Layer 3 adds request
-identity and deadline but should not expose them to a GEMM kernel. Layer 5 adds
-buffer layout and target choices but must preserve the Layer-2 operator and
-numerical contract. Layer 8 adds machine mapping but must still produce the
+At every step, information is both added and hidden. Layer 2 adds request
+identity and deadline but should not expose them to a GEMM Kernel. Layer 4 adds
+Buffer Layout and Target choices but must preserve the Layer-1 Operator and
+numerical contract. Layer 7 adds machine mapping but must still produce the
 Layer-1-acceptable result.
 
 ## Boundaries in real systems {#boundaries-in-practice}
 
 | System or term | Why it spans roles |
 | --- | --- |
-| PyTorch | Model authoring and eager semantics in Layer 1; export/capture artifacts in Layer 2; `torch.compile` reaches Layer 5; dispatch reaches libraries and kernels |
-| vLLM and SGLang | Combine Layer-3 scheduling/cache policy, Layer-4 execution, distributed work, and custom Layer-8 kernels |
+| PyTorch | Model authoring, eager semantics, and Export/Capture Artifacts in Layer 1; `torch.compile` reaches Layer 4; dispatch reaches Libraries and Kernels |
+| vLLM and SGLang | Combine Layer-2 scheduling/cache policy, Layer-3 execution, distributed work, and custom Layer-7 Kernels |
 | NVIDIA Triton Inference Server | Provides request scheduling and delegates model execution to backends |
 | ONNX Runtime and OpenVINO Runtime | Expose model sessions, apply graph optimization, and connect to device/library backends |
 | TensorRT | Builder performs compilation; runtime loads and executes the resulting engine |
 | cuDNN and oneDNN | Expose primitive/graph APIs while containing or generating concrete implementations |
 
 The right placement depends on the question. “Which request runs next?” is
-Layer 3. “Which compiled model variant handles that step?” is Layer 4. “How is
-the attention tile moved through on-chip memory?” is Layer 8.
+Layer 2. “Which compiled model variant handles that step?” is Layer 3. “How is
+the Attention tile moved through on-chip memory?” is Layer 7.
 
 On this site, **ACL means Huawei AscendCL**. Arm Compute Library is a different
 project and belongs primarily with operator libraries.
@@ -276,8 +277,8 @@ objective. Record both the layer-local metric and the service-level result.
 
 | Layer | Example evidence |
 | --- | --- |
-| Model/algorithm | Task quality/accuracy, output semantics, model state transition, algorithmic equivalence |
-| Representation/compiler | Coverage, graph breaks, guards, compile time, artifact size, planned memory |
+| Model/algorithm/representation | Task quality, output semantics, State transition, Export coverage, Graph Breaks, and Guards |
+| Compiler | Compile time, Artifact size, planned memory, numerical validation |
 | Serving | TTFT, TPOT, latency distribution, SLO goodput, fairness, cache work avoided |
 | Execution engine | Prefill/decode time, weight/KV/workspace memory, artifact/backend coverage |
 | Runtime | Submission/synchronization overhead, timeline overlap, allocation and graph reuse |

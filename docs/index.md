@@ -32,6 +32,11 @@ Use the three reference sections to establish stable facts and support
 boundaries. Use the analysis section to evaluate a particular combination of
 model, software, hardware, workload, and objective.
 
+Use the [English–Chinese terminology table](./terminology.md) for canonical
+technical terms and recommended Simplified Chinese wording. The Chinese pages
+may retain an English term when a forced translation would be unfamiliar or
+misleading.
+
 Conclusions in this guide are scoped. A configuration that improves offline
 throughput may degrade time to first token, tail latency, cost, power, or
 operational simplicity. Each analysis should state the conditions under which
@@ -46,4 +51,3 @@ the relevant version or date and link to a primary source near the claim.
 The guide is intentionally selective: an entry belongs here when it helps
 explain an inference-system distinction, not merely because a product or model
 exists.
-

@@ -1,5 +1,5 @@
 ---
-title: "第 3 层：推理服务与请求调度"
+title: "第 2 层：推理服务与请求调度"
 description: 推理服务如何把请求流与可调用模型契约转成计划执行的模型工作。
 tags:
   - software
@@ -11,30 +11,30 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 4
+sidebar_position: 3
 slug: /software/inference-serving-and-request-scheduling/
 ---
 
-# 第 3 层：推理服务与请求调度 {#layer-3-inference-serving-and-request-scheduling}
+# 第 2 层：推理服务与请求调度 {#layer-3-inference-serving-and-request-scheduling}
 
 ## 概要 {#summary}
 
-这一层把客户端请求工作负载转成模型执行工作。它负责 Admission、Queue、Cancellation、Priority、Streaming、Batching 与请求状态生命周期，把 Tensor 执行委托给第 4 层。
+这一层把客户端请求工作负载转成模型执行工作。它负责 Admission、Queue、Cancellation、Priority、Streaming、Batching 与请求状态生命周期，把 Tensor 执行委托给第 3 层。
 
-服务部署会引入数学模型中不存在的目标：Arrival/Concurrency Assumption、Latency/Goodput Target、Availability、Fairness 与 Overload Behavior。第 3 层是这些 QoS Requirement 首次成为优化约束的地方。
+服务部署会引入数学模型中不存在的目标：Arrival/Concurrency Assumption、Latency/Goodput Target、Availability、Fairness 与 Overload Behavior。第 2 层是这些 QoS Requirement 首次成为优化约束的地方。
 
 它的优化单位是不断变化、争用有限模型、内存和设备容量的一组请求。只有当 Scheduler 能把一次快速 Forward 转成可接受的端到端延迟和 Goodput 时，这个局部速度才有意义。
 
 ## 输入 {#abstraction-boundary}
 
-第 3 层把四种外部交付与服务策略组合起来。只有 Model Artifact 来自第 2 层；部署要求与实时流量是独立输入。
+第 2 层把四种外部交付与服务策略组合起来。只有 Model Package 来自第 1 层；部署要求与实时流量是独立信息。
 
 ### 上游与外部输入 {#upstream-inputs}
 
 - **部署与 QoS 契约：** 预期 Arrival/Concurrency 与 Request-size Distribution；TTFT、TPOT、端到端/Tail Latency、Goodput、Availability、Fairness、Isolation 和 Overload Objective。
 - **请求流：** Arrival Time、Model/Entry Point、Payload/Tensor、Request ID、Priority/Deadline、Generation Parameter、Cancellation State 和 Response Mode。
-- **可调用模型契约：** 输入输出 Signature、支持的 Shape Domain、State Ownership 和 `prefill`/`decode` 等入口。它来自[第 2 层](./framework-and-model-representation.md#callable-contract)。
-- **执行容量与反馈：** 可用 Model Instance、Memory/Cache Capacity、可接受 Batch Shape，以及第 4 层的 Completion、Error 和 Output Tensor。
+- **可调用模型契约：** 输入输出 Signature、支持的 Shape Domain、State Ownership 和 `prefill`/`decode` 等入口。它来自[第 1 层](./model-and-inference-algorithm.md#callable-contract)。
+- **执行容量与反馈：** 可用 Model Instance、Memory/Cache Capacity、可接受 Batch Shape，以及第 3 层的 Completion、Error 和 Output Tensor。
 
 服务层不应从不透明文件名猜测 Tokenizer、Cache Ownership 或输出含义；这些必须属于版本化的模型或预处理契约。反过来，服务层也不能把 Queue Deadline 或 SLO 写回模型的数学语义。
 
@@ -67,7 +67,7 @@ Engine Capacity：
   max_batch_tokens=2048, max_wait=2 ms, decode_priority=true
 ```
 
-QoS Contract 定义部署是否成功；两个请求是实时 Runtime Data；Callable Signature 是模型交付物；Capacity 由 Engine 报告。`max_batch_tokens` 与 `decode_priority` 是第 3 层为了追求 QoS 目标而选择的 Policy。
+QoS Contract 定义部署是否成功；两个请求是实时 Runtime Data；Callable Signature 是模型交付物；Capacity 由 Engine 报告。`max_batch_tokens` 与 `decode_priority` 是第 2 层为了追求 QoS 目标而选择的 Policy。
 
 ## 内部抽象 {#internal-abstraction}
 
@@ -108,7 +108,7 @@ candidate StepPlan:
 
 ## 优化与决策 {#optimization-targets}
 
-第 3 层优化把 Eligible Request Set 变换成连续的 Step Plan，并管理请求资源：
+第 2 层优化把 Eligible Request Set 变换成连续的 Step Plan，并管理请求资源：
 
 | 决策 | 目标 | 主要约束 |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ NVIDIA Triton 文档说明 Dynamic Batcher 可在配置时间内等待更多请�
 
 ## 输出契约 {#output-contract}
 
-第 3 层产生两类输出。
+第 2 层产生两类输出。
 
 ### 交给执行引擎的工作 {#engine-work-output}
 
@@ -151,11 +151,11 @@ Engine 需要请求身份与状态绑定，不需要 Scheduler 的完整 Queue �
 
 ### 交给客户端的响应 {#client-output}
 
-完成后的 Engine Output 被拆回 Token/Tensor、Finish Reason、Usage Metadata、Streaming Event 或 Terminal Error。即使 Tensor Value 来自第 4 层，响应顺序和 Cancellation Semantics 仍由第 3 层负责。
+完成后的 Engine Output 被拆回 Token/Tensor、Finish Reason、Usage Metadata、Streaming Event 或 Terminal Error。即使 Tensor Value 来自第 3 层，响应顺序和 Cancellation Semantics 仍由第 2 层负责。
 
 ## 两种调度决策 {#scheduling-decisions}
 
-第 6 层也使用“调度”一词。第 3 层按 SLO 与请求状态选择 Request/Token Step；第 6 层按 Buffer Dependency 与 Device Stream 排列 Copy、Kernel 和 Collective。详见[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md#two-meanings-of-scheduling)。
+第 5 层也使用“调度”一词。第 2 层按 SLO 与请求状态选择 Request/Token Step；第 5 层按 Buffer Dependency 与 Device Stream 排列 Copy、Kernel 和 Collective。详见[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md#two-meanings-of-scheduling)。
 
 ## 常见失败模式 {#common-failure-modes}
 
@@ -180,8 +180,8 @@ Engine 需要请求身份与状态绑定，不需要 Scheduler 的完整 Queue �
 
 ## 相关层级 {#related-layers}
 
-- 模型契约：[模型捕获与显式表示](./framework-and-model-representation.md)
-- Consumer：[模型执行引擎](./model-execution-engine.md)
+- 模型契约：[模型、推理算法与统一表示](./model-and-inference-algorithm.md)
+- 执行计划工作的组件：[模型执行引擎](./model-execution-engine.md)
 - Device Scheduling 区别：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
 - 总览：[软件栈](./index.md)
 

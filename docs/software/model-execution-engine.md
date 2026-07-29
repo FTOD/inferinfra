@@ -1,5 +1,5 @@
 ---
-title: "Layer 4: Model Execution Engine"
+title: "Layer 3: Model Execution Engine"
 description: How a loaded model turns scheduled work and model artifacts into complete inference steps.
 tags:
   - software
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 5
+sidebar_position: 4
 slug: /software/model-execution-engine/
 ---
 
-# Layer 4: Model Execution Engine {#layer-4-model-execution-engine}
+# Layer 3: Model Execution Engine {#layer-4-model-execution-engine}
 
 ## Summary {#summary}
 
@@ -27,15 +27,15 @@ model instance with bound weights, state, backends, memory, and entry points.
 
 ## Inputs {#abstraction-boundary}
 
-Layer 4 has several producers; there is no single “previous-layer file.”
+Layer 3 has several information sources; there is no single “previous-layer file.”
 
 ### Upstream and external inputs {#upstream-inputs}
 
-- **Scheduled work from Layer 3:** selected requests/sequences, entry point,
+- **Scheduled work from Layer 2:** selected requests/sequences, entry point,
   packed inputs, positions/masks, state handles, and completion mapping.
-- **Model package from Layer 2:** graph/signature, weights, constants, state
+- **Model Package from Layer 1:** graph/signature, weights, constants, state
   semantics, shape constraints, and operator definitions.
-- **Compiled artifacts from Layer 5, when available:** target executables,
+- **Compiled artifacts from Layer 4, when available:** target executables,
   guards, entry-point ABI, memory plan, and required library/kernel calls.
 - **Device and backend capabilities:** available devices, memory, operator
   coverage, communication topology, and errors/completions from lower layers.
@@ -73,7 +73,7 @@ engine parameters:
 ```
 
 The model artifact and scheduled step are handoffs. `tensor_parallel=2` and the
-fallback policy are Layer-4 parameters. The actual weights remain model state.
+fallback policy are Layer-3 parameters. The actual weights remain model state.
 
 ## Internal abstraction {#internal-abstraction}
 
@@ -112,7 +112,7 @@ ExecutionPlan step-103:
   return logits rows -> {A, B}
 ```
 
-This representation is more specific than Layer 3's step plan but still does
+This representation is more specific than Layer 2's step plan but still does
 not expose GEMM tile sizes or thread mapping.
 
 ## Optimizations and decisions {#optimization-targets}
@@ -143,9 +143,9 @@ specific component and version.
 
 ## Output contract {#output-contract}
 
-Layer 4 sends different outputs along different edges.
+Layer 3 sends different outputs along different edges.
 
-### Results returned to Layer 3 {#serving-output}
+### Results returned to Layer 2 {#serving-output}
 
 - per-request logits, sampled tokens, or requested tensors;
 - updated logical state/cache handles and sequence positions;
@@ -159,24 +159,24 @@ temporarily stored as one `[2,V]` tensor.
 ### Work sent downward or sideways {#lower-output}
 
 - a compile request containing IR, target, shapes, precision, and constraints
-  for Layer 5 when no valid artifact exists;
+  for Layer 4 when no valid artifact exists;
 - executable entry-point calls, buffer bindings, and command dependencies for
-  Layer 6;
-- operation/collective descriptors and workspace preferences for Layer 7;
+  Layer 5;
+- operation/collective descriptors and workspace preferences for Layer 6;
 - state updates and artifact/cache metadata retained by the engine itself.
 
 The engine's optimized `ExecutionPlan` is often the output; it need not be
-serialized as a second format. [Layer 5](./graph-tensor-compilation-and-optimization.md)
-defines compiler inputs/outputs, while [Layer 6](./device-runtime-and-command-submission.md)
+serialized as a second format. [Layer 4](./graph-tensor-compilation-and-optimization.md)
+defines compiler inputs/outputs, while [Layer 5](./device-runtime-and-command-submission.md)
 defines command submission.
 
 ## Engine versus adjacent layers {#adjacent-layers}
 
-- Layer 3 decides which requests or token steps should run.
-- Layer 4 binds that work to a loaded model, state, artifacts, and devices.
-- Layer 5 transforms graph/tensor IR and may return compiled variants.
-- Layer 6 submits concrete device commands.
-- Layers 7 and 8 provide primitive plans and implementations.
+- Layer 2 decides which requests or token steps should run.
+- Layer 3 binds that work to a loaded model, state, artifacts, and devices.
+- Layer 4 transforms graph/tensor IR and may return compiled variants.
+- Layer 5 submits concrete device commands.
+- Layers 6 and 7 provide primitive plans and implementations.
 
 These are logical roles. ONNX Runtime, OpenVINO, TensorRT, vLLM, and SGLang can
 each package more than one role.
@@ -207,7 +207,7 @@ each package more than one role.
 ## Related layers {#related-layers}
 
 - Work producer: [Inference Serving and Request Scheduling](./inference-serving-and-request-scheduling.md)
-- Model artifact: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
+- Model Package: [Model, Inference Algorithm, and Normalized Representation](./model-and-inference-algorithm.md)
 - Compiler: [Graph/Tensor Compilation and Optimization](./graph-tensor-compilation-and-optimization.md)
 - Command submission: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Overview: [Software Stack](./index.md)

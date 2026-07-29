@@ -1,5 +1,5 @@
 ---
-title: "第 8 层：设备 Kernel 与算子实现"
+title: "第 7 层：设备 Kernel 与算子实现"
 description: Tensor Program 与 Launch Parameter 如何成为设备上的具体并行程序。
 tags:
   - software
@@ -10,15 +10,15 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 9
+sidebar_position: 8
 slug: /software/device-kernels-and-operator-implementations/
 ---
 
-# 第 8 层：设备 Kernel 与算子实现 {#layer-8-device-kernels-and-operator-implementations}
+# 第 7 层：设备 Kernel 与算子实现 {#layer-8-device-kernels-and-operator-implementations}
 
 ## 概要 {#summary}
 
-Device Kernel 是在 GPU、NPU、CPU 或其他 Accelerator 上执行的具体并行程序。GEMM、Attention、Softmax 与 Layer Normalization 定义数学结果；第 8 层决定如何把工作映射成 Tile、Thread/Core、Instruction 与 Memory Hierarchy。
+Device Kernel 是在 GPU、NPU、CPU 或其他 Accelerator 上执行的具体并行程序。GEMM、Attention、Softmax 与 Layer Normalization 定义数学结果；第 7 层决定如何把工作映射成 Tile、Thread/Core、Instruction 与 Memory Hierarchy。
 
 这是本图最低的逻辑软件层。它产生可执行设备代码；被启动后则更新 Output Buffer。它直接受硬件和上层语义契约约束。
 
@@ -57,11 +57,11 @@ target:
   num_warps=4, num_stages=3, GROUP_M=8
 ```
 
-Matrix Equation、Shape、Layout 与 Target 是上游事实；Tile Size、Warp、Stage 与 Traversal Group 选择一个第 8 层实现。
+Matrix Equation、Shape、Layout 与 Target 是上游事实；Tile Size、Warp、Stage 与 Traversal Group 选择一个第 7 层实现。
 
 ## 内部抽象 {#internal-abstraction}
 
-第 8 层把 Operation 转换成**并行程序与 Memory Schedule**：
+第 7 层把 Operation 转换成**并行程序与 Memory Schedule**：
 
 | 实体 | 表示的信息 |
 | --- | --- |
@@ -73,7 +73,7 @@ Matrix Equation、Shape、Layout 与 Target 是上游事实；Tile Size、Warp�
 | Synchronization | Barrier、Atomic、Warp Operation 或 Cross-core Communication |
 | Launch Contract | Grid/Work-group Dimension、Argument、Dynamic Shared Memory 与 Support Guard |
 
-CUDA 用 Grid、Thread Block、Thread 与 Memory Space 表达它。Triton Language 使用 Blocked Tensor Program，由 Compiler 映射到 Target。即使最终 Register Allocation 与 Instruction Scheduling 稍后发生，Kernel DSL 也已有具体的第 8 层抽象。
+CUDA 用 Grid、Thread Block、Thread 与 Memory Space 表达它。Triton Language 使用 Blocked Tensor Program，由 Compiler 映射到 Target。即使最终 Register Allocation 与 Instruction Scheduling 稍后发生，Kernel DSL 也已有具体的第 7 层抽象。
 
 ### 具体抽象示例 {#abstraction-example}
 
@@ -110,7 +110,7 @@ FlashAttention 是更大的案例：它保持 Exact Attention，同时改变 Til
 
 ## 输出契约 {#output-contract}
 
-执行前，第 8 层产生：
+执行前，第 7 层产生：
 
 - Device Binary 或 Lower Target Code，以及所需 Architecture/Feature；
 - Kernel Symbol/Signature 与 Argument Layout；
@@ -119,13 +119,13 @@ FlashAttention 是更大的案例：它保持 Exact Attention，同时改变 Til
 - 可获得时的 Register/On-chip Storage 等 Resource Metadata；
 - Caller 依赖的 Numerical/Synchronization Behavior。
 
-第 6 层启动制品后，可观察输出是更新的 Device Memory 和 Completion/Error State。GEMM 示例承诺在 Launch Completion Event 后，`C[128,256]` 才包含所定义的 f16 结果，而不是 Asynchronous Launch API 返回时。
+第 5 层启动 Kernel Artifact 后，可观察输出是更新的 Device Memory 和 Completion/Error State。GEMM 示例承诺在 Launch Completion Event 后，`C[128,256]` 才包含所定义的 f16 结果，而不是 Asynchronous Launch API 返回时。
 
 此边界之下不需要另一种软件表示；Device Driver、Firmware、ISA 与硬件执行程序。硬件属性在[硬件平台](../hardware/index.md)中规范记录。
 
 ## Kernel 与算法语义 {#kernel-versus-algorithm-semantics}
 
-第 1 层规定可接受结果，第 8 层在机器上实现它。Reassociation、Approximate Math、Reduced Precision、Atomic 与 Race Behavior 可能改变数值语义。因此 Kernel Validation 除性能测试外，还需要代表性 Shape 与困难数值。
+第 1 层规定可接受结果，第 7 层在机器上实现它。Reassociation、Approximate Math、Reduced Precision、Atomic 与 Race Behavior 可能改变数值语义。因此 Kernel Validation 除性能测试外，还需要代表性 Shape 与困难数值。
 
 ## 常见失败模式 {#common-failure-modes}
 
@@ -141,7 +141,7 @@ FlashAttention 是更大的案例：它保持 Exact Attention，同时改变 Til
 ## 评估问题 {#evaluation-questions}
 
 - 进入实现的确切 Operation/Tensor Program、Shape、Layout 与 Target 是什么？
-- 哪些 Knob 是第 8 层参数，其 Validity Domain 是什么？
+- 哪些 Knob 是第 7 层参数，其 Validity Domain 是什么？
 - 如何表示 Iteration Space、Thread/Core、Memory 与 Instruction？
 - Latency、Achieved Bandwidth/FLOP Rate 和各 Memory Level Bytes 是多少？
 - Register、On-chip Storage、Occupancy 与 Spill 如何？

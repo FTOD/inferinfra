@@ -1,5 +1,5 @@
 ---
-title: "Layer 5: Graph/Tensor Compilation and Optimization"
+title: "Layer 4: Graph/Tensor Compilation and Optimization"
 description: How graph and tensor IR plus target constraints become guarded, executable programs.
 tags:
   - software
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 6
+sidebar_position: 5
 slug: /software/graph-tensor-compilation-and-optimization/
 ---
 
-# Layer 5: Graph/Tensor Compilation and Optimization {#layer-5-graph-tensor-compilation-and-optimization}
+# Layer 4: Graph/Tensor Compilation and Optimization {#layer-5-graph-tensor-compilation-and-optimization}
 
 ## Summary {#summary}
 
@@ -32,9 +32,9 @@ faster.”
 
 ### Upstream inputs {#upstream-inputs}
 
-The computation normally comes from [Layer 2's compiler-facing
-contract](./framework-and-model-representation.md#compiler-contract), sometimes
-through a Layer-4 compile request. It should include:
+The computation normally comes from [Layer 1's compiler-facing
+contract](./model-and-inference-algorithm.md#compiler-contract), sometimes
+through a Layer-3 compile request. It should include:
 
 - graph/region structure and entry points;
 - typed values, shapes, symbolic constraints, constants, and parameters;
@@ -176,8 +176,8 @@ output; no additional graph format is required.
 | TorchInductor | Default compiler backend used by `torch.compile` |
 | TensorRT builder | Builds a target-specific serialized engine from a network and configuration |
 
-These products cross boundaries. TensorRT's builder is Layer 5, while its
-runtime and execution context participate in Layers 4 and 6.
+These products cross boundaries. TensorRT's builder is Layer 4, while its
+runtime and execution context participate in Layers 3 and 5.
 
 ## Common failure modes {#common-failure-modes}
 
@@ -205,7 +205,7 @@ runtime and execution context participate in Layers 4 and 6.
 
 ## Related layers {#related-layers}
 
-- Semantic IR producer: [Model Capture and Explicit Representation](./framework-and-model-representation.md)
+- Semantic IR source: [Model, Inference Algorithm, and Normalized Representation](./model-and-inference-algorithm.md)
 - Compile requester/consumer: [Model Execution Engine](./model-execution-engine.md)
 - Command consumer: [Device Runtime and Command Submission](./device-runtime-and-command-submission.md)
 - Primitive provider: [Operator and Collective Libraries](./operator-and-collective-libraries.md)

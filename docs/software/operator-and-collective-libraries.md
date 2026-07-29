@@ -1,5 +1,5 @@
 ---
-title: "Layer 7: Operator and Collective Libraries"
+title: "Layer 6: Operator and Collective Libraries"
 description: How operation descriptors and preferences become reusable compute or communication execution plans.
 tags:
   - software
@@ -11,11 +11,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 8
+sidebar_position: 7
 slug: /software/operator-and-collective-libraries/
 ---
 
-# Layer 7: Operator and Collective Libraries {#layer-7-operator-and-collective-libraries}
+# Layer 6: Operator and Collective Libraries {#layer-7-operator-and-collective-libraries}
 
 ## Summary {#summary}
 
@@ -32,7 +32,7 @@ every device-specific kernel that implements it.
 ## Inputs {#abstraction-boundary}
 
 Libraries are not simply “below the runtime.” A compiler or execution engine
-often constructs a library request, while the library uses Layer 6 to enqueue
+often constructs a library request, while the library uses Layer 5 to enqueue
 its chosen implementation.
 
 ### Upstream inputs {#upstream-inputs}
@@ -55,7 +55,7 @@ weight packing.
 
 The caller's input tensor is runtime data. A transformed copy of a constant
 weight may become library-owned cached state. The workspace limit and heuristic
-mode are Layer-7 optimization parameters.
+mode are Layer-6 optimization parameters.
 
 ### Concrete input example {#input-example}
 
@@ -146,7 +146,7 @@ Plan creation returns or caches:
 - required packed operands or preprocessing artifacts;
 - workspace size/alignment and concurrency/lifetime rules;
 - numerical, determinism, JIT, and compatibility properties exposed by the API;
-- a launch/communication sequence that the library submits through Layer 6.
+- a launch/communication sequence that the library submits through Layer 5.
 
 Plan execution produces output buffers plus runtime completion/error state. For
 the GEMM example, `D` is valid only after work enqueued on `s0` completes. For an
@@ -162,7 +162,7 @@ The boundary is an interface boundary, not necessarily a binary boundary. A
 library contains or generates kernels. It belongs here when the caller sees a
 stable operation/collective contract and delegates implementation selection.
 
-Layer 8 begins when the object under discussion is the concrete parallel
+Layer 7 begins when the object under discussion is the concrete parallel
 program: tiles, thread mapping, registers, shared memory, instructions, and
 synchronization.
 

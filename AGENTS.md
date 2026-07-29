@@ -43,6 +43,29 @@ Do not use **Hardwares**. “Hardware” is normally an uncountable noun.
 
 Do not use **Comments** as the public section name. Use **Cross-Layer Analyses**. Individual analysis pages may contain clearly marked author commentary and opinion.
 
+The public [English–Chinese terminology table](docs/terminology.md) is the
+canonical source for recurring technical terms and their recommended
+Simplified Chinese usage. Treat the English term as the stable key; the Chinese
+column is a writing recommendation, not a requirement to translate literally.
+
+- Do not force a Chinese translation when it is uncommon, ambiguous, or changes
+  the technical meaning. Mixed Chinese/English prose is acceptable and often
+  clearer. Terms such as *Artifact*, IR, Runtime, Guard, Prefill, and Decode may
+  remain in English in Chinese pages.
+- Explain a retained English term when it first becomes important. A short
+  concrete example is usually more useful than a parenthetical word-for-word
+  translation.
+- Preserve official spelling for product names, APIs, classes, functions, file
+  formats, IR dialects, and operator names.
+- In prose, prefer the actual role name—such as model author, Exporter,
+  Compiler, Execution Engine, or Scheduler—over an unexplained
+  **Producer/Consumer** label. Use Producer/Consumer only when the exact
+  component genuinely varies or in a compact diagram/table after defining the
+  role.
+- Add or revise the terminology table when a term recurs across pages or when
+  inconsistent translation could change its meaning. Keep both locale versions
+  synchronized and update affected public pages in the same change.
+
 ## Recommended repository layout
 
 ```text
@@ -53,6 +76,7 @@ Do not use **Comments** as the public section name. Use **Cross-Layer Analyses**
 ├── package.json
 ├── docs/
 │   ├── index.md
+│   ├── terminology.md
 │   ├── models/
 │   │   ├── index.md
 │   │   ├── architecture-families/
@@ -100,27 +124,32 @@ without saying so.
 Every page that explains a system, subsystem, layer, or component must make
 three things understandable at the scope of that page:
 
-1. **Inputs:** what information crosses into the scope, who provides it, and
-   which local policies or configuration control the scope;
+1. **Incoming information and controls:** what crosses into the scope, who
+   provides it, and which local policies or configuration control the scope;
 2. **Internal representation:** what information the scope retains in order to
    reason, decide, or execute, including the important entities, relations,
    state, ownership, invariants, and constraints;
-3. **Outputs:** what information or observable effects leave the scope, who
-   consumes them, and which semantics those consumers may rely on.
+3. **Outputs:** what information or observable effects leave the scope, which
+   actual component receives them, and what behavior that component may expect.
 
-Write these as answers to a reader's questions, not as three taxonomies. The
-opening explanation should make it possible to say, in plain language, “this
-module receives X, uses Y to do Z, and returns W.” The page may combine or
-rename sections when separate sections would repeat the same information.
+Write these as answers to a reader's questions, not as three taxonomies or
+mandatory headings. The opening explanation should make it possible to say, in
+plain language, “this module receives X, uses Y to do Z, and returns W.” Name a
+section `Inputs` only when that word is unambiguous at the page's scope. On
+model-facing pages, headings such as `What this layer receives`, `Information
+from the model program`, or `Capture and export choices` are often clearer
+because `input` could otherwise mean model input, capture example, or
+layer-to-layer information. Combine or rename sections when separate sections
+would repeat the same information.
 
 This is an information contract, not a demand that every page expose an
 implementation data structure. At a section root, the internal representation
-may be a small set of logical roles and the contracts between them. Inputs may
-be workload, deployment, and target descriptions; outputs may be externally
-observable results, artifacts, state transitions, or effects. At a leaf page,
-the same questions may be answered with framework objects, callable
-signatures, files, typed records, tensor shapes, IR, buffer layouts, command
-DAGs, or kernel schedules.
+may be a small set of logical roles and the contracts between them. Incoming
+information may include workload, deployment, and target descriptions; outputs
+may be externally observable results, Artifacts, state transitions, or effects.
+At a leaf page, the same questions may be answered with framework objects,
+callable signatures, files, typed records, tensor shapes, IR, buffer layouts,
+command DAGs, or kernel schedules.
 
 Ground an abstract contract in a familiar concrete representation as soon as
 the abstraction first becomes important. If a page says that its output is a
@@ -133,13 +162,13 @@ alternatives such as PyTorch, JAX, and TensorFlow are peers, successive layers,
 or tools with different roles.
 
 Prefer one small running example over several disconnected abstract examples.
-Start with a concrete input a reader can recognize, show the real or
-representative interface that consumes it, and continue through internal state
-and output. Use a widely understood framework or API when it makes the contract
-clearer. Use framework-neutral pseudocode when no single implementation is
-representative or when a real API would hide the important information. Mark
-illustrative outputs as examples rather than guaranteed model or system
-behavior.
+Start with a concrete incoming value, Artifact, or request a reader can
+recognize, show the real or representative interface that receives it, and
+continue through internal state and output. Use a widely understood framework
+or API when it makes the contract clearer. Use framework-neutral pseudocode
+when no single implementation is representative or when a real API would hide
+the important information. Mark illustrative outputs as examples rather than
+guaranteed model or system behavior.
 
 Separate forms of information only when the distinction changes ownership,
 lifetime, validity, or behavior:
@@ -239,9 +268,10 @@ and handoff. It applies the site-wide hierarchical exposition rule at one
 specific layer boundary. Use the following reading order, while combining
 sections that would otherwise repeat one another:
 
-1. **Inputs.** Identify inputs by provenance and lifetime where doing so
-   clarifies the contract:
-   - **upstream or external inputs** are artifacts, values, requests, or
+1. **Incoming information and controls.** Identify what the layer receives by
+   provenance and lifetime where doing so clarifies the contract. Do not require
+   an `Inputs` heading when it would be confused with a model's runtime inputs:
+   - **upstream or external information** includes Artifacts, values, requests, or
      constraints produced outside this layer;
    - **layer-local parameters** are policies, budgets, target descriptions,
      tuning knobs, and configuration supplied specifically to control this
@@ -278,38 +308,53 @@ Do not use *parameter* ambiguously. Distinguish at least:
 - layer-local configuration and optimization parameters.
 
 The numbered stack is a logical map, not a strict linear pipeline. A layer may
-consume several producers, skip an adjacent numbered layer, call a lower layer,
-or return an artifact to the component that invoked it. Name the real producer
-and consumer for every important handoff. Use **upstream/external input** rather
-than **previous-layer output** when the numbered predecessor is not the actual
-producer. Show data, control, and configuration paths separately when combining
-them would obscure the contract.
+receive information from several components, skip an adjacent numbered layer,
+call a lower layer, or return an Artifact to the component that invoked it.
+Name the real component at every important handoff. Use **upstream/external
+information** rather than **previous-layer output** when the numbered
+predecessor is not the actual source. Show data, control, and configuration
+paths separately when combining them would obscure the contract.
 
 Keep **model/task requirements** separate from **deployment/service
-requirements**. The model-and-algorithm layer defines the task, its callable
-reference program, model parameters and temporary logical state, inference
-procedure, valid data contract, and quality or correctness criteria. The
-serving layer owns request arrival, queueing, deadlines, TTFT/TPOT, throughput
-or goodput, availability, fairness, and other QoS objectives. Explain this
-boundary where the two contracts meet; do not repeat the full exclusion list
-throughout either page. A model's operation count, state growth, and dependency
-structure may be reported as consequences for lower layers without turning
-them into service requirements.
+requirements**. The model, inference algorithm, and normalized-representation
+layer defines the task, its callable reference program, model parameters and
+temporary logical state, inference procedure, valid data contract, and quality
+or correctness criteria. It also owns the Capture/Export step that turns those
+choices into a normalized Model Package: named Entry Points, signatures,
+weights/constants, state semantics, operator or IR representation where
+available, constraints, and enough metadata to reproduce the intended
+behavior. Treat this normalized representation as the output-forming part of
+the same layer, not as a separate numbered layer. The serving layer owns
+request arrival, queueing, deadlines, TTFT/TPOT, throughput or goodput,
+availability, fairness, and other QoS objectives. Explain this boundary where
+the two contracts meet; do not repeat the full exclusion list throughout
+either page. A model's operation count, state growth, and dependency structure
+may be reported as consequences for lower layers without turning them into
+service requirements.
+
+Do not imply that Layer 1 must emit one universal file format. A PyTorch
+callable plus weights, `torch.export.ExportedProgram`, ONNX Model, TensorFlow
+SavedModel, and StableHLO Module are possible material forms with different
+coverage and portability. Explain which parts of the inference procedure each
+form represents and which parts remain as host/framework code. Compilation may
+consume the inspectable form later, but Capture/Export still belongs to the
+Layer-1 handoff.
 
 Keep ownership decisions at their canonical layer. When an input or output
 semantic is already defined on an adjacent page, summarize only the fields
 needed at the current boundary and link to the canonical section. Do not repeat
 the adjacent page's implementation discussion or optimization list.
 
-For a software-stack layer page, prefer this section skeleton, adapting names
-and combining adjacent sections whenever that produces a clearer narrative:
+For a software-stack layer page, the following is a menu of information to
+cover, not a required heading template. Use natural, layer-specific headings
+and combine adjacent sections whenever that produces a clearer narrative:
 
 ```markdown
 ## Summary
-## Inputs
-### Upstream and external inputs
-### Layer-local parameters
-### Concrete input example
+## What this layer receives
+### Information from upstream or external components
+### Layer-local choices and configuration
+### Running example
 ## Internal abstraction
 ### Concrete abstraction example
 ## Optimizations and decisions
@@ -325,8 +370,8 @@ Never add a section merely to satisfy the skeleton.
 
 The stack overview applies the same contract at a higher scope. It should:
 
-- define the software stack's external inputs separately from layer-local
-  inputs;
+- define the information entering the software stack separately from
+  layer-local controls;
 - represent the stack internally as logical roles and non-linear handoffs,
   without adopting one child layer's IR as the representation of the whole;
 - state the stack-level output and effect contract;

@@ -1,5 +1,5 @@
 ---
-title: "第 5 层：图/张量编译与优化"
+title: "第 4 层：图/张量编译与优化"
 description: Graph/Tensor IR 与目标约束如何成为带 Guard 的可执行程序。
 tags:
   - software
@@ -10,11 +10,11 @@ status: active
 kind: software
 software_categories:
   - stack-layer
-sidebar_position: 6
+sidebar_position: 5
 slug: /software/graph-tensor-compilation-and-optimization/
 ---
 
-# 第 5 层：图/张量编译与优化 {#layer-5-graph-tensor-compilation-and-optimization}
+# 第 4 层：图/张量编译与优化 {#layer-5-graph-tensor-compilation-and-optimization}
 
 ## 概要 {#summary}
 
@@ -26,7 +26,7 @@ slug: /software/graph-tensor-compilation-and-optimization/
 
 ### 上游输入 {#upstream-inputs}
 
-计算通常来自[第 2 层面向编译的契约](./framework-and-model-representation.md#compiler-contract)，有时由第 4 层发起 Compile Request。它应包含：
+计算通常来自[第 1 层面向编译的契约](./model-and-inference-algorithm.md#compiler-contract)，有时由第 3 层发起 Compile Request。它应包含：
 
 - Graph/Region 结构与 Entry Point；
 - Typed Value、Shape、Symbolic Constraint、Constant 与 Parameter；
@@ -108,7 +108,7 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 | --- | --- | --- |
 | Constant Folding、DCE、Algebraic Rewrite | Graph Semantics 与 Effect | Numerical Legality 与 Side Effect |
 | Fusion 与 Graph Partition | Dependency、Backend Coverage、Boundary Cost | Register/Live-state 增长与 Portability |
-| Layout Propagation 与 Conversion Placement | Tensor Layout 与 Consumer | 局部 Kernel 速度与转换成本 |
+| Layout Propagation 与 Conversion Placement | Tensor Layout 与后续 Operation | 局部 Kernel 速度与转换成本 |
 | Precision/Quantization Lowering | Numerical Intent 与 Target Support | Accuracy、Overflow 与 Calibration Contract |
 | Tiling、Vectorization、Instruction Selection | Tensor/Loop IR 与硬件资源 | Shape Coverage 与 Resource Pressure |
 | Buffer Reuse 与 Memory Planning | Lifetime、Alias 与 Memory Space | Peak Memory 与 Parallelism |
@@ -121,7 +121,7 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 
 ## 输出契约 {#output-contract}
 
-交回 Execution Engine 与 Runtime 的编译制品应按需包含：
+交回 Execution Engine 与 Runtime 的编译 Artifact 应按需包含：
 
 - 具名 Entry Point 与应用二进制接口（ABI）；
 - 接受的 Shape/Type，以及 Specialization 的 Guard/Dispatch Logic；
@@ -144,7 +144,7 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 | TorchInductor | `torch.compile` 默认 Compiler Backend |
 | TensorRT Builder | 从 Network 与 Config 构建 Target-specific Serialized Engine |
 
-这些产品会跨层。TensorRT Builder 属于第 5 层，其 Runtime/Execution Context 则参与第 4、6 层。
+这些产品会跨层。TensorRT Builder 属于第 4 层，其 Runtime/Execution Context 则参与第 3、5 层。
 
 ## 常见失败模式 {#common-failure-modes}
 
@@ -153,7 +153,7 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 | 优化前 Graph Break | 不支持的 Source Behavior | Fusion Region 小、Dispatch Overhead 高 |
 | 不可靠 Algebraic Rewrite | 忽略 Numerical/Effect Semantics | 静默错误结果 |
 | 过度特化 | 缺少真实 Shape Distribution | Recompilation Storm 与 Artifact 膨胀 |
-| 局部 Layout Choice | Cost 中漏掉 Consumer Conversion | Operator 更快但 Graph 更慢 |
+| 局部 Layout Choice | Cost 中漏掉后续组件所需的 Conversion | Operator 更快但 Graph 更慢 |
 | 复用仍存活 Value 的 Buffer | Lifetime/Alias Analysis 错误 | 数据破坏 |
 | 隐藏 Library/Runtime Dependency | Artifact Compatibility 不完整 | 部署目标加载或执行失败 |
 | 在错误 Target 复用 Autotune Cache | Cache Key 缺少软硬件上下文 | 无效或次优 Plan |
@@ -171,10 +171,10 @@ XLA GPU 架构包含 HLO Scheduling 与 Buffer Assignment，随后选择 Library
 
 ## 相关层级 {#related-layers}
 
-- 语义 IR Producer：[模型捕获与显式表示](./framework-and-model-representation.md)
-- Compile Requester/Consumer：[模型执行引擎](./model-execution-engine.md)
-- Command Consumer：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
-- Primitive Provider：[Operator 与集合通信库](./operator-and-collective-libraries.md)
+- 语义 IR 来源：[模型、推理算法与统一表示](./model-and-inference-algorithm.md)
+- 发起 Compile Request 并加载结果的组件：[模型执行引擎](./model-execution-engine.md)
+- 执行 Command 的组件：[设备 Runtime 与命令提交](./device-runtime-and-command-submission.md)
+- 提供 Primitive 的组件：[Operator 与集合通信库](./operator-and-collective-libraries.md)
 - 总览：[软件栈](./index.md)
 
 ## 资料来源 {#sources}
