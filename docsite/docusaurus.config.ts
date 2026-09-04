@@ -6,7 +6,7 @@ const isDevelopment = process.env.NODE_ENV === 'development';
 
 const config: Config = {
   title: 'InferInfra',
-  tagline: 'A cross-layer field guide to AI inference systems',
+  tagline: '一份贯穿模型、软件与硬件的 AI 推理系统指南',
   url: 'https://ftod.github.io',
   baseUrl: '/inferinfra/',
   organizationName: 'FTOD',
@@ -26,16 +26,17 @@ const config: Config = {
   },
 
   i18n: {
-    defaultLocale: 'en',
-    locales: ['en', 'zh-Hans'],
+    path: '../i18n',
+    defaultLocale: 'zh-Hans',
+    locales: ['zh-Hans', 'en'],
     localeConfigs: {
-      en: {
-        label: 'English',
-        htmlLang: 'en',
-      },
       'zh-Hans': {
         label: '简体中文',
         htmlLang: 'zh-CN',
+      },
+      en: {
+        label: 'English',
+        htmlLang: 'en',
       },
     },
   },
@@ -45,9 +46,23 @@ const config: Config = {
       'classic',
       {
         docs: {
+          path: '..',
+          include: [
+            'index.md',
+            'terminology.md',
+            'models/**/*.{md,mdx}',
+            'software/**/*.{md,mdx}',
+            'hardware/**/*.{md,mdx}',
+            'analyses/**/*.{md,mdx}',
+          ],
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/FTOD/inferinfra/edit/main/docsite/',
-          editLocalizedFiles: true,
+          editUrl: ({locale, docPath}) => {
+            const repositoryPath =
+              locale === 'zh-Hans'
+                ? docPath
+                : `i18n/${locale}/docusaurus-plugin-content-docs/current/${docPath}`;
+            return `https://github.com/FTOD/inferinfra/edit/main/${repositoryPath}`;
+          },
         },
         blog: false,
         theme: {
@@ -79,32 +94,32 @@ const config: Config = {
       items: [
         {
           to: '/docs/',
-          label: 'Overview',
+          label: '概览',
           position: 'left',
-          activeBaseRegex: '^/inferinfra/(?:zh-Hans/)?docs/?$',
+          activeBaseRegex: '^/inferinfra/(?:en/)?docs/?$',
         },
         {
           type: 'docSidebar',
           sidebarId: 'models',
-          label: 'Model Architectures',
+          label: '模型架构',
           position: 'left',
         },
         {
           type: 'docSidebar',
           sidebarId: 'software',
-          label: 'Software Stack',
+          label: '软件栈',
           position: 'left',
         },
         {
           type: 'docSidebar',
           sidebarId: 'hardware',
-          label: 'Hardware Platforms',
+          label: '硬件平台',
           position: 'left',
         },
         {
           type: 'docSidebar',
           sidebarId: 'analyses',
-          label: 'Cross-Layer Analyses',
+          label: '跨层分析',
           position: 'left',
         },
         // A Docusaurus dev server contains only one locale. Showing this menu in
@@ -129,31 +144,31 @@ const config: Config = {
       style: 'dark',
       links: [
         {
-          title: 'Field guide',
+          title: '技术指南',
           items: [
-            {label: 'Overview', to: '/docs/'},
-            {label: 'Model Architectures', to: '/docs/models/'},
-            {label: 'Software Stack', to: '/docs/software/'},
+            {label: '概览', to: '/docs/'},
+            {label: '模型架构', to: '/docs/models/'},
+            {label: '软件栈', to: '/docs/software/'},
           ],
         },
         {
-          title: 'Systems view',
+          title: '系统视角',
           items: [
-            {label: 'Hardware Platforms', to: '/docs/hardware/'},
-            {label: 'Cross-Layer Analyses', to: '/docs/analyses/'},
+            {label: '硬件平台', to: '/docs/hardware/'},
+            {label: '跨层分析', to: '/docs/analyses/'},
           ],
         },
         {
-          title: 'Project',
+          title: '项目',
           items: [
             {
-              label: 'Source repository',
+              label: '源代码仓库',
               href: 'https://github.com/FTOD/inferinfra',
             },
           ],
         },
       ],
-      copyright: `Copyright © ${new Date().getFullYear()} InferInfra contributors.`,
+      copyright: `Copyright © ${new Date().getFullYear()} InferInfra 贡献者。`,
     },
     prism: {
       theme: prismThemes.github,

@@ -21,18 +21,18 @@ function getLayers(): Layer[] {
       number: '01',
       title: translate({
         id: 'homepage.layer.models.title',
-        message: 'Model Architectures',
+        message: '模型架构',
         description: 'Title of the model architectures section on the homepage',
       }),
       shortTitle: translate({
         id: 'homepage.layer.models.shortTitle',
-        message: 'Model',
+        message: '模型',
         description: 'Short model layer label in the homepage diagram',
       }),
       description: translate({
         id: 'homepage.layer.models.description',
         message:
-          'Structures, tensor shapes, context, precision, and communication requirements.',
+          '模型结构、张量形状、上下文、数值精度与通信需求。',
         description: 'Description of the model architectures section',
       }),
       to: '/docs/models/',
@@ -41,18 +41,18 @@ function getLayers(): Layer[] {
       number: '02',
       title: translate({
         id: 'homepage.layer.software.title',
-        message: 'Software Stack',
+        message: '软件栈',
         description: 'Title of the software stack section on the homepage',
       }),
       shortTitle: translate({
         id: 'homepage.layer.software.shortTitle',
-        message: 'Software',
+        message: '软件',
         description: 'Short software layer label in the homepage diagram',
       }),
       description: translate({
         id: 'homepage.layer.software.description',
         message:
-          'Engines, compilers, kernels, schedulers, memory managers, and orchestration.',
+          '执行引擎、编译器、Kernel、调度器、内存管理与编排系统。',
         description: 'Description of the software stack section',
       }),
       to: '/docs/software/',
@@ -61,18 +61,18 @@ function getLayers(): Layer[] {
       number: '03',
       title: translate({
         id: 'homepage.layer.hardware.title',
-        message: 'Hardware Platforms',
+        message: '硬件平台',
         description: 'Title of the hardware platforms section on the homepage',
       }),
       shortTitle: translate({
         id: 'homepage.layer.hardware.shortTitle',
-        message: 'Hardware',
+        message: '硬件',
         description: 'Short hardware layer label in the homepage diagram',
       }),
       description: translate({
         id: 'homepage.layer.hardware.description',
         message:
-          'Compute formats, memory hierarchy, data movement, topology, and systems.',
+          '计算格式、存储层次、数据移动、互连拓扑与完整系统。',
         description: 'Description of the hardware platforms section',
       }),
       to: '/docs/hardware/',
@@ -81,18 +81,18 @@ function getLayers(): Layer[] {
       number: '04',
       title: translate({
         id: 'homepage.layer.analyses.title',
-        message: 'Cross-Layer Analyses',
+        message: '跨层分析',
         description: 'Title of the cross-layer analyses section on the homepage',
       }),
       shortTitle: translate({
         id: 'homepage.layer.analyses.shortTitle',
-        message: 'Analysis',
+        message: '分析',
         description: 'Short analysis layer label in the homepage diagram',
       }),
       description: translate({
         id: 'homepage.layer.analyses.description',
         message:
-          'Constraint-driven reasoning and measurements across the full inference stack.',
+          '围绕实际约束，对完整推理栈进行推理、分析与测量。',
         description: 'Description of the cross-layer analyses section',
       }),
       to: '/docs/analyses/',
@@ -106,16 +106,16 @@ function LayerDiagram({layers}: {layers: Layer[]}): ReactNode {
       className={styles.diagram}
       aria-label={translate({
         id: 'homepage.diagram.ariaLabel',
-        message: 'Four connected layers of InferInfra',
+        message: 'InferInfra 相互关联的四个层面',
         description: 'Accessible label for the homepage stack diagram',
       })}
     >
       <div className={styles.diagramHeader}>
         <span>
-          <Translate id="homepage.diagram.title">Inference system</Translate>
+          <Translate id="homepage.diagram.title">推理系统</Translate>
         </span>
         <span className={styles.liveMarker}>
-          <Translate id="homepage.diagram.crossLayer">cross-layer</Translate>
+          <Translate id="homepage.diagram.crossLayer">跨层</Translate>
         </span>
       </div>
       <div className={styles.diagramBody}>
@@ -133,25 +133,25 @@ function LayerDiagram({layers}: {layers: Layer[]}): ReactNode {
         <div className={clsx(styles.diagramRow, styles.analysisRow)}>
           <span className={styles.diagramIndex}>04</span>
           <span className={styles.diagramLabel}>
-            <Translate id="homepage.diagram.constraint">Constraint</Translate>
+            <Translate id="homepage.diagram.constraint">约束</Translate>
           </span>
           <span className={styles.diagramOutcome}>
-            <Translate id="homepage.diagram.tradeoffs">trade-offs</Translate>
+            <Translate id="homepage.diagram.tradeoffs">权衡</Translate>
           </span>
         </div>
       </div>
       <div className={styles.diagramFooter}>
         <span>
-          <Translate id="homepage.diagram.latency">latency</Translate>
+          <Translate id="homepage.diagram.latency">延迟</Translate>
         </span>
         <span>
-          <Translate id="homepage.diagram.throughput">throughput</Translate>
+          <Translate id="homepage.diagram.throughput">吞吐量</Translate>
         </span>
         <span>
-          <Translate id="homepage.diagram.memory">memory</Translate>
+          <Translate id="homepage.diagram.memory">内存</Translate>
         </span>
         <span>
-          <Translate id="homepage.diagram.power">power</Translate>
+          <Translate id="homepage.diagram.power">功耗</Translate>
         </span>
       </div>
     </div>
@@ -165,13 +165,13 @@ function HomePage(): ReactNode {
     <Layout
       title={translate({
         id: 'homepage.meta.title',
-        message: 'AI inference systems, across the stack',
+        message: '贯穿全栈的 AI 推理系统',
         description: 'Homepage browser title',
       })}
       description={translate({
         id: 'homepage.meta.description',
         message:
-          'A research-oriented field guide connecting model architectures, inference software, hardware platforms, and deployment constraints.',
+          '一份面向研究的技术指南，连接模型架构、推理软件、硬件平台与部署约束。',
         description: 'Homepage metadata description',
       })}
     >
@@ -181,25 +181,24 @@ function HomePage(): ReactNode {
             <div className={styles.heroCopy}>
               <p className={styles.eyebrow}>
                 <Translate id="homepage.hero.eyebrow">
-                  AI inference, end to end
+                  端到端 AI 推理
                 </Translate>
               </p>
               <Heading as="h1" className={styles.heroTitle}>
                 <Translate id="homepage.hero.title">
-                  Understand the whole inference stack.
+                  理解完整的推理技术栈。
                 </Translate>
               </Heading>
               <p className={styles.heroSubtitle}>
                 <Translate id="homepage.hero.subtitle">
-                  A living field guide to the model structures, software mappings,
-                  hardware properties, and constraints that determine inference
-                  behavior.
+                  一份持续更新的技术指南，梳理共同决定推理行为的模型结构、
+                  软件映射、硬件特性与实际约束。
                 </Translate>
               </p>
               <div className={styles.heroActions}>
                 <Link className={styles.primaryAction} to="/docs/">
                   <Translate id="homepage.hero.primaryAction">
-                    Enter the field guide
+                    进入技术指南
                   </Translate>
                   <span aria-hidden="true">→</span>
                 </Link>
@@ -208,7 +207,7 @@ function HomePage(): ReactNode {
                   href="https://github.com/FTOD/inferinfra"
                 >
                   <Translate id="homepage.hero.secondaryAction">
-                    View source
+                    查看源代码
                   </Translate>
                 </Link>
               </div>
@@ -222,18 +221,18 @@ function HomePage(): ReactNode {
             <div className={styles.sectionHeading}>
               <p className={styles.eyebrow}>
                 <Translate id="homepage.sections.eyebrow">
-                  One knowledge graph
+                  一张知识图谱
                 </Translate>
               </p>
               <Heading as="h2">
                 <Translate id="homepage.sections.title">
-                  Four views of the same system
+                  同一个系统的四个视角
                 </Translate>
               </Heading>
               <p>
                 <Translate id="homepage.sections.description">
-                  Reference pages establish the parts. Analyses explain what happens
-                  when those parts meet a real workload and objective.
+                  参考页面定义各个组成部分；分析文章解释它们面对真实工作负载与
+                  目标时如何相互作用。
                 </Translate>
               </p>
             </div>
@@ -245,7 +244,7 @@ function HomePage(): ReactNode {
                   <p>{layer.description}</p>
                   <span className={styles.cardLink}>
                     <Translate id="homepage.sections.explore">
-                      Explore section
+                      浏览本节
                     </Translate>{' '}
                     <span aria-hidden="true">↗</span>
                   </span>
@@ -260,27 +259,27 @@ function HomePage(): ReactNode {
             <div>
               <p className={styles.eyebrow}>
                 <Translate id="homepage.principle.eyebrow">
-                  The organizing principle
+                  组织原则
                 </Translate>
               </p>
               <Heading as="h2">
                 <Translate id="homepage.principle.title">
-                  Start with the constraint.
+                  从约束出发。
                 </Translate>
               </Heading>
             </div>
             <div className={styles.questionCopy}>
               <p>
                 <Translate id="homepage.principle.descriptionFirst">
-                  “Best” has no useful meaning without a workload. InferInfra scopes
-                  conclusions by latency, throughput, memory, power, topology, cost,
-                  determinism, and deployment conditions.
+                  脱离工作负载谈“最佳”没有实际意义。InferInfra
+                  以延迟、吞吐量、内存、功耗、拓扑、成本、确定性和部署条件来界定
+                  结论的适用范围。
                 </Translate>
               </p>
               <p>
                 <Translate id="homepage.principle.descriptionSecond">
-                  The result is a guide for reasoning about systems—not a product
-                  leaderboard or a collection of context-free peak numbers.
+                  因此，这是一份用于分析系统的指南，而不是产品排行榜，也不是一组
+                  脱离上下文的峰值数字。
                 </Translate>
               </p>
             </div>

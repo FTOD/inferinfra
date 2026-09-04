@@ -1,0 +1,30 @@
+{
+  "title": {
+    "message": "InferInfra",
+    "description": "The title in the navbar"
+  },
+  "item.label.概览": {
+    "message": "Overview",
+    "description": "Navbar item with label 概览"
+  },
+  "item.label.模型架构": {
+    "message": "Model Architectures",
+    "description": "Navbar item with label 模型架构"
+  },
+  "item.label.软件栈": {
+    "message": "Software Stack",
+    "description": "Navbar item with label 软件栈"
+  },
+  "item.label.硬件平台": {
+    "message": "Hardware Platforms",
+    "description": "Navbar item with label 硬件平台"
+  },
+  "item.label.跨层分析": {
+    "message": "Cross-Layer Analyses",
+    "description": "Navbar item with label 跨层分析"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub",
+    "description": "Navbar item with label GitHub"
+  }
+}

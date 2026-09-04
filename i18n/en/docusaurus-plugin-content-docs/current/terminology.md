@@ -5,7 +5,7 @@ tags:
   - terminology
   - writing
   - inference-systems
-last_reviewed: 2026-07-29
+last_reviewed: 2026-09-04
 status: active
 slug: /terminology/
 ---
@@ -63,6 +63,18 @@ where the exact component genuinely varies.
 | Prefill | Prefill | Processing an existing prompt/prefix and normally constructing its KV Cache state. |
 | Decode | Decode | Autoregressive inference after the prefix, usually producing one or a small number of new token positions per model step. |
 | KV Cache | KV Cache | Request-scoped key/value state reused across autoregressive attention steps. |
+| Dense model | Dense 模型 | A model in which each token normally traverses the same layer weights. When contrasting with MoE, say whether “dense” describes the FFN or the whole model. |
+| Mixture of Experts (MoE) | 混合专家模型（MoE）；后文用 MoE | A structure whose router selects a subset of experts for each token. State total, active, and shared expert counts together. |
+| Expert routing | Expert Routing；专家路由 | Router selection plus token dispatch, result combination, and possible cross-device communication in distributed execution. |
+| Total parameters | 总参数量；Total Parameters | The size of all model parameters in a checkpoint. State whether embeddings, output heads, modality encoders, or draft modules are included. |
+| Active parameters | Active Parameters；激活参数量 | The parameter volume used for one token's computation; it is not the total weight capacity required to load the model. State the counting convention. |
+| Grouped-Query Attention (GQA) | 分组查询注意力（GQA）；后文用 GQA | Attention in which multiple query heads share fewer key/value heads, reducing KV Cache and K/V projection size. |
+| Linear attention | Linear Attention；线性注意力 | A sequence mixer that uses associative or recurrent state instead of explicitly materializing the full attention matrix. Exact state, complexity, and semantics are algorithm-specific. |
+| Sliding-window attention | Sliding-window Attention；滑动窗口注意力 | Attention in which each position sees only a bounded neighborhood. State the window and whether it is combined with global layers or tokens. |
+| Sparse attention | Sparse Attention；稀疏注意力 | Attention computed for only a subset of all token pairs. State whether the pattern is fixed, local, block-wise, or dynamically selected. |
+| Multi-token prediction (MTP) | Multi-Token Prediction（MTP）；后文用 MTP | A mechanism that predicts several future positions during training or inference. When used as a speculative-decoding draft, the runtime must implement verification. |
+| Vision encoder | Vision Encoder；视觉编码器 | A model component that converts image or video input into features/tokens consumed by the language backbone. |
+| Multimodal model | 多模态模型；Multimodal Model | A model that accepts two or more data modalities. Describe how each input is represented and identify the output modality. |
 | Sampling | Sampling；采样 | Selecting token IDs from model scores according to a defined rule. |
 
 ## Capture, representation, and compilation {#representation-and-compilation}

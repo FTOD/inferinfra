@@ -5,7 +5,7 @@ tags:
   - terminology
   - writing
   - inference-systems
-last_reviewed: 2026-07-29
+last_reviewed: 2026-09-04
 status: active
 slug: /terminology/
 ---
@@ -59,6 +59,18 @@ Identifier 保留官方拼写。
 | Prefill | Prefill | 处理已有 Prompt/Prefix，并通常构造相应 KV Cache State。 |
 | Decode | Decode | Prefix 之后的自回归推理；一次 Model Step 通常产生一个或少量新 Token Position。 |
 | KV Cache | KV Cache | 在自回归 Attention Step 之间复用的请求级 Key/Value State。 |
+| Dense model | Dense 模型 | 每个 Token 通常经过同一组 Layer Weight 的模型。与 MoE 对比时说明比较的是 FFN 还是整个模型。 |
+| Mixture of Experts (MoE) | 混合专家模型（MoE）；后文用 MoE | 用 Router 为每个 Token 选择部分 Expert 的结构。必须同时说明 Total Expert、Active Expert 和 Shared Expert。 |
+| Expert routing | Expert Routing；专家路由 | Router 选择 Expert，并在分布式执行时触发 Token Dispatch、合并与可能的跨 Device 通信。 |
+| Total parameters | 总参数量；Total Parameters | Checkpoint 中所有模型参数的规模。应说明是否计入 Embedding、Output Head、模态 Encoder 或 Draft Module。 |
+| Active parameters | Active Parameters；激活参数量 | 一次 Token 计算实际使用的参数规模；它不代表加载模型所需的总权重容量。必须说明统计口径。 |
+| Grouped-Query Attention (GQA) | 分组查询注意力（GQA）；后文用 GQA | 多个 Query Head 共享较少的 Key/Value Head，从而减少 KV Cache 与 K/V 投影规模。 |
+| Linear attention | Linear Attention；线性注意力 | 用可结合或循环更新的状态避免显式构造完整 Attention Matrix 的序列混合方法。具体状态、复杂度与语义依算法而异。 |
+| Sliding-window attention | Sliding-window Attention；滑动窗口注意力 | 每个位置只关注有限邻域的 Attention。必须写明窗口及是否与 Global Layer/Token 组合。 |
+| Sparse attention | Sparse Attention；稀疏注意力 | 只计算完整 Token Pair 子集的 Attention。应说明稀疏模式是固定、局部、Block-wise 还是动态选择。 |
+| Multi-token prediction (MTP) | Multi-Token Prediction（MTP）；后文用 MTP | 训练或推理时预测多个后续位置的机制。作为 Draft 用于 Speculative Decoding 时，Runtime 必须实现验证步骤。 |
+| Vision encoder | Vision Encoder；视觉编码器 | 把图像或视频输入变成可由语言 Backbone 消费的 Feature/Token 的模型组件。 |
+| Multimodal model | 多模态模型；Multimodal Model | 接收两种或更多数据模态的模型。必须分别说明每种输入怎样表示以及输出模态。 |
 | Sampling | Sampling；采样 | 按照定义明确的规则，从模型分数中选择 Token ID。 |
 
 ## Capture、表示与编译 {#representation-and-compilation}

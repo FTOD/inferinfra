@@ -1,0 +1,125 @@
+{
+  "homepage.layer.models.title": {
+    "message": "Model Architectures",
+    "description": "Title of the model architectures section on the homepage"
+  },
+  "homepage.layer.models.shortTitle": {
+    "message": "Model",
+    "description": "Short model layer label in the homepage diagram"
+  },
+  "homepage.layer.models.description": {
+    "message": "Structures, tensor shapes, context, precision, and communication requirements.",
+    "description": "Description of the model architectures section"
+  },
+  "homepage.layer.software.title": {
+    "message": "Software Stack",
+    "description": "Title of the software stack section on the homepage"
+  },
+  "homepage.layer.software.shortTitle": {
+    "message": "Software",
+    "description": "Short software layer label in the homepage diagram"
+  },
+  "homepage.layer.software.description": {
+    "message": "Engines, compilers, kernels, schedulers, memory managers, and orchestration.",
+    "description": "Description of the software stack section"
+  },
+  "homepage.layer.hardware.title": {
+    "message": "Hardware Platforms",
+    "description": "Title of the hardware platforms section on the homepage"
+  },
+  "homepage.layer.hardware.shortTitle": {
+    "message": "Hardware",
+    "description": "Short hardware layer label in the homepage diagram"
+  },
+  "homepage.layer.hardware.description": {
+    "message": "Compute formats, memory hierarchy, data movement, topology, and systems.",
+    "description": "Description of the hardware platforms section"
+  },
+  "homepage.layer.analyses.title": {
+    "message": "Cross-Layer Analyses",
+    "description": "Title of the cross-layer analyses section on the homepage"
+  },
+  "homepage.layer.analyses.shortTitle": {
+    "message": "Analysis",
+    "description": "Short analysis layer label in the homepage diagram"
+  },
+  "homepage.layer.analyses.description": {
+    "message": "Constraint-driven reasoning and measurements across the full inference stack.",
+    "description": "Description of the cross-layer analyses section"
+  },
+  "homepage.diagram.ariaLabel": {
+    "message": "Four connected layers of InferInfra",
+    "description": "Accessible label for the homepage stack diagram"
+  },
+  "homepage.diagram.title": {
+    "message": "Inference system"
+  },
+  "homepage.diagram.crossLayer": {
+    "message": "cross-layer"
+  },
+  "homepage.diagram.constraint": {
+    "message": "Constraint"
+  },
+  "homepage.diagram.tradeoffs": {
+    "message": "trade-offs"
+  },
+  "homepage.diagram.latency": {
+    "message": "latency"
+  },
+  "homepage.diagram.throughput": {
+    "message": "throughput"
+  },
+  "homepage.diagram.memory": {
+    "message": "memory"
+  },
+  "homepage.diagram.power": {
+    "message": "power"
+  },
+  "homepage.meta.title": {
+    "message": "AI inference systems, across the stack",
+    "description": "Homepage browser title"
+  },
+  "homepage.meta.description": {
+    "message": "A research-oriented field guide connecting model architectures, inference software, hardware platforms, and deployment constraints.",
+    "description": "Homepage metadata description"
+  },
+  "homepage.hero.eyebrow": {
+    "message": "AI inference, end to end"
+  },
+  "homepage.hero.title": {
+    "message": "Understand the whole inference stack."
+  },
+  "homepage.hero.subtitle": {
+    "message": "A living field guide to the model structures, software mappings, hardware properties, and constraints that determine inference behavior."
+  },
+  "homepage.hero.primaryAction": {
+    "message": "Enter the field guide"
+  },
+  "homepage.hero.secondaryAction": {
+    "message": "View source"
+  },
+  "homepage.sections.eyebrow": {
+    "message": "One knowledge graph"
+  },
+  "homepage.sections.title": {
+    "message": "Four views of the same system"
+  },
+  "homepage.sections.description": {
+    "message": "Reference pages establish the parts. Analyses explain what happens when those parts meet a real workload and objective."
+  },
+  "homepage.sections.explore": {
+    "message": "Explore section"
+  },
+  "homepage.principle.eyebrow": {
+    "message": "The organizing principle"
+  },
+  "homepage.principle.title": {
+    "message": "Start with the constraint."
+  },
+  "homepage.principle.descriptionFirst": {
+    "message": "“Best” has no useful meaning without a workload. InferInfra scopes conclusions by latency, throughput, memory, power, topology, cost, determinism, and deployment conditions."
+  },
+  "homepage.principle.descriptionSecond": {
+    "message": "The result is a guide for reasoning about systems—not a product leaderboard or a collection of context-free peak numbers."
+  }
+}

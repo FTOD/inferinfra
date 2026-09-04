@@ -1,0 +1,42 @@
+{
+  "link.title.技术指南": {
+    "message": "Field guide",
+    "description": "The title of the footer links column with title=技术指南"
+  },
+  "link.title.系统视角": {
+    "message": "Systems view",
+    "description": "The title of the footer links column with title=系统视角"
+  },
+  "link.title.项目": {
+    "message": "Project",
+    "description": "The title of the footer links column with title=项目"
+  },
+  "link.item.label.概览": {
+    "message": "Overview",
+    "description": "The label of footer link with label=概览 linking to /docs/"
+  },
+  "link.item.label.模型架构": {
+    "message": "Model Architectures",
+    "description": "The label of footer link with label=模型架构 linking to /docs/models/"
+  },
+  "link.item.label.软件栈": {
+    "message": "Software Stack",
+    "description": "The label of footer link with label=软件栈 linking to /docs/software/"
+  },
+  "link.item.label.硬件平台": {
+    "message": "Hardware Platforms",
+    "description": "The label of footer link with label=硬件平台 linking to /docs/hardware/"
+  },
+  "link.item.label.跨层分析": {
+    "message": "Cross-Layer Analyses",
+    "description": "The label of footer link with label=跨层分析 linking to /docs/analyses/"
+  },
+  "link.item.label.源代码仓库": {
+    "message": "Source repository",
+    "description": "The label of footer link with label=源代码仓库 linking to https://github.com/FTOD/inferinfra"
+  },
+  "copyright": {
+    "message": "Copyright © 2026 InferInfra contributors.",
+    "description": "The footer copyright"
+  }
+}
