@@ -27,7 +27,7 @@ slug: /hardware/
 
 ## 当前系统覆盖 {#current-system-coverage}
 
-- [NVIDIA 数据中心系统](./nvidia-data-center-systems.md)对比当前 NVIDIA
+- [NVIDIA 数据中心系统](./nvidia-data-center-systems/index.md)对比当前 NVIDIA
   NVL72、DGX、HGX、LPX 和 RTX PRO 服务器产品的配置与主要用途。
 
 [返回技术指南概览](../index.md)。

@@ -1,0 +1,8 @@
+{
+  "label": "NVIDIA 数据中心系统",
+  "position": 2,
+  "link": {
+    "type": "doc",
+    "id": "hardware/nvidia-data-center-systems/index"
+  }
+}

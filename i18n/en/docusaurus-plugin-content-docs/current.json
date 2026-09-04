@@ -2,5 +2,9 @@
   "version.label": {
     "message": "Current version",
     "description": "The label for version current"
+  },
+  "sidebar.hardware.category.NVIDIA 数据中心系统": {
+    "message": "NVIDIA Data Center Systems",
+    "description": "The label for category 'NVIDIA 数据中心系统' in sidebar 'hardware'"
   }
 }

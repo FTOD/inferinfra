@@ -32,7 +32,7 @@ Comparisons under a concrete objective belong in
 
 ## Current system coverage {#current-system-coverage}
 
-- [NVIDIA Data Center Systems](./nvidia-data-center-systems.md) compares the
+- [NVIDIA Data Center Systems](./nvidia-data-center-systems/index.md) compares the
   configurations and intended workloads of current NVIDIA NVL72, DGX, HGX,
   LPX, and RTX PRO server offerings.
 
